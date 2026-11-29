@@ -535,7 +535,7 @@ function datosMesada(d,grupo){
 function ajustarPantalla(activa){
  mesada.classList.toggle("ampliada",activa);
  document.body.classList.toggle("mesada-abierta",activa);
- $("ampliarMesada").textContent=activa?"Salir de pantalla completa":"Pantalla completa";
+ $("ampliarMesada").setAttribute("aria-label", $("ampliarMesada").title = activa?"Salir de pantalla completa":"Pantalla completa");
  $("ampliarMesada").setAttribute("aria-pressed",String(activa));
  if(activa){
   mesada.querySelector(".bar").after(filtros);

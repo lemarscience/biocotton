@@ -754,7 +754,25 @@ table tbody tr:is(:hover,.active,:focus-within),
   cursor: pointer;
 }
 .site-fullscreen-button:hover { background: #d6eee5; }
-#inicio .site-fullscreen-button { margin-top: -5px; }
+.fullscreen-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0;
+  line-height: 1;
+}
+.fullscreen-toggle::before {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fullscreen-toggle[aria-pressed="true"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
 .fullscreen-status {
   position: fixed;
   z-index: 4000;

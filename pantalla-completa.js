@@ -14,7 +14,7 @@
     const active = document.fullscreenElement === root;
     controls.forEach(button => {
       button.setAttribute("aria-pressed", String(active));
-      button.textContent = active ? "Salir de pantalla completa" : "Pantalla completa";
+      button.setAttribute("aria-label", button.title = active ? "Salir de pantalla completa" : "Pantalla completa");
     });
   }
 
