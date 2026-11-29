@@ -1,0 +1,123 @@
+/* The gallery fills its tab. Secondary measurements open in a dialog. */
+#growthLayout #growthLeaf {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#growthLayout #growthLeaf .leaf-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 clamp(6px, 1.2vw, 16px) 6px;
+}
+#growthLeaf .leaf-panel > .bar { flex: none; padding: 5px 0; }
+#growthLeaf .leaf-nav { flex: none; gap: 4px 7px; padding-block: 4px; }
+#growthLeaf .leaf-nav :is(select,button), #growthLeaf .leaf-footer button,
+#growthLeaf .leaf-tabs button { padding: 3px 7px; font-size: .76rem; }
+#leafBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 22%);
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex: 1;
+  min-height: 0;
+  gap: 5px;
+}
+#growthLayout #growthLeaf .leaf-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 3px;
+}
+#growthLeaf .leaf-summary > div {
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+#growthLeaf .leaf-summary > div:first-child { grid-column: 1 / -1; }
+#growthLeaf .leaf-summary small { font-size: .68rem; }
+#growthLeaf .leaf-summary :is(strong,b) {
+  font: 700 clamp(.8rem, 1.3vw, 1.13rem)/1.2 "Segoe UI", sans-serif;
+}
+#growthLayout #growthLeaf .leaf-pair {
+  grid-template-columns: clamp(78px, var(--portrait-width, 130px), 40%) minmax(0, 1fr);
+  min-height: 0;
+  gap: 6px;
+}
+#growthLeaf .leaf-pair figure {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #f4f8f6;
+}
+#growthLeaf .leaf-pair figcaption {
+  flex: none;
+  padding: 4px 7px;
+  font-size: .78rem;
+}
+#growthLeaf .leaf-pair a {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  place-items: center;
+  padding: 4px;
+  background: #fff;
+}
+#growthLayout #growthLeaf .leaf-pair img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: #fff;
+}
+#growthLeaf .leaf-pair p { margin: 0; padding: 3px 5px; font-size: .7rem; }
+#growthLeaf .leaf-tabs { flex: none; gap: 4px; padding: 3px 5px; }
+.leaf-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px 8px; }
+.leaf-footer .hint { margin: 0; font-size: .68rem; }
+.leaf-footer button { margin-left: auto; }
+.leaf-data-card {
+  grid-row: 1 / -1;
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f4f8f6;
+}
+.leaf-data-card h3 { margin: 0; font-size: .92rem; color: var(--forest-2); }
+#leafQuickData { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; font-size: .78rem; }
+.leaf-data-card button { align-self: start; font-size: .75rem; padding: 4px 8px; }
+#leafDataDialog { width: min(760px, 94vw); max-height: 90dvh; }
+#leafDataDialog > header {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: var(--forest-2, #195344);
+  border: 0;
+  border-radius: 8px;
+}
+#leafDataDialog > header button { color: var(--forest-2, #195344); }
+#leafDataDialog .leaf-details h3 { margin: 0 0 6px; font-size: 1rem; }
+#leafDataDialog .scroll { max-height: 36dvh; }
+@media (max-width: 580px) {
+  #leafBody { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }
+  .leaf-data-card { grid-column: 1; grid-row: 3; padding: 4px; gap: 4px; }
+  .leaf-data-card h3 { display: none; }
+  #growthLayout #growthLeaf .leaf-summary { grid-template-columns: 1.3fr 1fr 1fr; }
+  #growthLeaf .leaf-summary > div:first-child { grid-column: auto; }
+  #leafQuickData { grid-template-columns: repeat(2, minmax(0, 1fr) auto); font-size: .65rem; }
+  #growthLayout #growthLeaf .leaf-pair { grid-template-columns: clamp(65px, var(--portrait-width, 90px), 38%) minmax(0, 1fr); }
+  #growthLeaf .leaf-panel > .bar h2 { font-size: .98rem; }
+  #growthLeaf .leaf-nav label { gap: 3px; font-size: .72rem; }
+  #growthLeaf .leaf-pair figcaption { padding: 3px 4px; font-size: .68rem; }
+  #growthLeaf .leaf-tabs button { padding: 3px 4px; font-size: .67rem; }
+}

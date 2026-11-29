@@ -1,0 +1,745 @@
+/* Identidad visual unificada · dashboard científico botánico */
+:root{--forest:#183f32;--forest-2:#245c45;--leaf:#43b98b;--mint:#dff4e8;--sage:#edf4ef;--canvas:#f4f7f4;--ink:#1c3028;--muted:#63756c;--line:#dce6df;--surface:#fff;--radius:15px;--shadow:0 8px 24px rgba(24,63,50,.07);font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--ink)}
+body{background:var(--canvas);color:var(--ink)}
+button,select,input{accent-color:var(--leaf)}
+button,select{transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #79cda5;outline-offset:2px}
+
+/* Portada y navegación institucional */
+.encabezado-institucional{position:relative;z-index:5;padding:10px clamp(14px,4vw,56px);background:rgba(255,255,255,.94);color:var(--ink);border-bottom:1px solid var(--line);box-shadow:0 3px 16px #183f3208;backdrop-filter:blur(12px)}
+.encabezado-institucional .logos-tesis img{height:clamp(31px,3.8vw,43px);filter:saturate(.94)}
+.encabezado-institucional .nombre-instituciones{color:#52665b;letter-spacing:.005em}
+.encabezado-foto{padding:10px clamp(14px,4vw,56px);background:#fff;color:var(--forest);border-bottom:1px solid var(--line);box-shadow:0 3px 16px #183f3208}
+.encabezado-foto>a{display:inline-flex;padding:8px 12px;border:1px solid var(--line);border-radius:999px;color:var(--forest);font-weight:650;text-decoration:none}
+.encabezado-foto>a:hover{background:#edf7f0}
+#inicio .copy{position:relative;z-index:2;padding:clamp(18px,3.3vw,42px);border:1px solid #e5ece6;border-radius:22px;background:rgba(255,255,255,.96);box-shadow:0 18px 54px #153d2a17}
+#inicio .eyebrow,.presentacion .eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;padding:6px 11px;border:1px solid #cdebd8;border-radius:999px;background:#edf9f1;color:#267550;font-size:.72rem;letter-spacing:.09em}
+#inicio .eyebrow:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--leaf);box-shadow:0 0 0 4px #43b98b20}
+#inicio h1{max-width:20ch;color:#1a392d;font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:clamp(30px,min(3.4vw,6svh),55px);font-weight:650;letter-spacing:-.055em;line-height:1.06}
+#inicio h1 i{color:#39835e;font-size:.72em;font-weight:450}
+#inicio dl{gap:10px;margin-top:18px}
+#inicio dl>div{min-width:min(210px,100%);padding:10px 13px;border:1px solid var(--line);border-radius:11px;background:#f8faf8}
+#inicio dt{color:#718177;font-size:.65rem;letter-spacing:.1em}
+#inicio dd{color:#243e32;font-size:.9rem}
+#inicio .actions{gap:8px}
+#inicio .actions a{min-height:44px;padding:10px 13px;border:1px solid #d8e5dc;border-radius:10px;background:#fff;color:#214d39;box-shadow:0 2px 8px #183f3208}
+#inicio .actions a:hover{transform:translateY(-2px);border-color:#8bc9a4;background:#f1faf4;box-shadow:0 8px 20px #183f3212}
+#inicio .actions a:after{content:"↗";color:#43966a;font-size:1.05rem}
+#inicio .carrusel-portada{overflow:hidden;border:1px solid #dce8df;border-radius:22px;box-shadow:0 18px 50px #153d2a1a}
+#inicio .fotos-portada img{border-radius:22px}
+#inicio .cover figcaption{bottom:14px;left:14px;padding:7px 11px;border:1px solid #ffffff45;border-radius:999px;background:#173e33d9;backdrop-filter:blur(8px)}
+
+/* Documento de tesis */
+.documento-shell{max-width:1360px;padding-bottom:40px}
+.documento-tabs{gap:6px;padding:8px;border:1px solid var(--line);border-radius:14px 14px 0 0;background:#eaf1eb}
+.documento-tabs button{min-height:38px;padding:8px 14px;border-radius:999px;color:#426053;font-size:.82rem}
+.documento-tabs button[aria-selected=true]{background:var(--forest);border-color:var(--forest);box-shadow:0 3px 10px #183f3223}
+.documento-panel{padding:clamp(17px,2.6vw,34px);border-color:var(--line);border-radius:0 0 16px 16px;box-shadow:var(--shadow)}
+.documento-panel>h3{color:var(--forest);font-family:Inter,"Segoe UI",Arial,sans-serif;font-weight:700;letter-spacing:-.025em}
+.documento-panel .paper-abstract{border:1px solid #dcebe0;border-left:4px solid var(--leaf);border-radius:12px;background:linear-gradient(135deg,#f2faf4,#f8fbf8)}
+.doc-index-group{border:1px solid var(--line);border-radius:13px;background:#fff;box-shadow:0 3px 12px #183f3208}
+.doc-index-group h4{color:var(--forest)}
+.doc-index-list a{color:#356c4d}
+.documento-panel .figuras-resultados figure,.documento-panel .figuras-plan figure{border-color:var(--line);border-radius:13px;box-shadow:0 4px 14px #183f3208}
+.documento-panel .figuras-resultados img,.documento-panel .figuras-plan img{border-radius:9px;background:#f3f7f4}
+.documento-panel .descargar-figura,.desarrollo-plan .paper-download a{border-radius:999px;background:var(--forest-2)}
+.documento-panel .descargar-figura:hover,.desarrollo-plan .paper-download a:hover{background:#164432}
+.doc-result-table{padding:15px;border:1px solid var(--line);border-radius:13px;background:#fff;box-shadow:0 4px 14px #183f3208}
+.doc-result-table th{background:#eaf4ed;color:#315641}
+.doc-result-table tbody tr:nth-child(even){background:#f7faf8}
+.documento-curvas-fotograficas{border-color:#d9e7dd;border-radius:16px;background:linear-gradient(145deg,#f2f8f3,#fbfcfb)}
+.doc-curvas-controls{border-color:#dce9df;border-radius:12px;background:#eaf3ec}
+.doc-curvas-controls select{border-color:#ceddd2;border-radius:9px}
+.doc-curvas-chart{border-color:#e1e9e3;border-radius:12px}
+
+/* Crecimiento vegetativo: visor y tableros */
+body:has(.layout){background:var(--canvas)}
+body:has(.layout)>header{padding:12px clamp(14px,2.5vw,38px);background:var(--forest);border-bottom:0;box-shadow:0 5px 20px #102f251f}
+body:has(.layout)>header h1{font-family:Inter,"Segoe UI",Arial,sans-serif;font-weight:650;letter-spacing:-.035em}
+body:has(.layout)>header .block{border-color:#ffffff27}
+body:has(.layout)>header .block b{color:#a9e9bf}
+body:has(.layout) .portal-nav{border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 3px 12px #183f3208}
+body:has(.layout) .panel,body:has(.layout) .filters{border-color:var(--line);border-radius:15px;box-shadow:var(--shadow)}
+body:has(.layout) .panel{margin-bottom:14px}
+body:has(.layout) .bar{border-bottom:1px solid #e9efeb}
+body:has(.layout) .bar h2,body:has(.layout) .inspector h2{font-family:Inter,"Segoe UI",Arial,sans-serif;font-weight:700;letter-spacing:-.025em;color:#224a36}
+body:has(.layout) button,body:has(.layout) select{border-color:#d4e1d7;border-radius:9px}
+body:has(.layout) button:hover{border-color:#83c59c;background:#eff8f1;box-shadow:0 3px 10px #1f583514}
+body:has(.layout) .presets button[aria-pressed=true],body:has(.layout) #openReview{border-color:var(--forest-2);background:var(--forest-2)}
+body:has(.layout) .stage{background:#eff5f0}
+body:has(.layout) .inspector{border-top:0;border-left:4px solid var(--leaf)}
+body:has(.layout) .measure{color:var(--forest);font-weight:650}
+body:has(.layout) th{background:#eaf3ec;color:#385d46}
+body:has(.layout) tbody tr:hover,body:has(.layout) tbody tr.active{background:#eef8f0}
+body:has(.layout) footer{color:#718077}
+
+/* Germinación y visualizaciones circulares */
+#germinacion{color:var(--ink)}
+#germinacion .germ-titlebar{padding:clamp(17px,2.8vw,30px);border:1px solid #285f46;border-radius:18px;background:radial-gradient(circle at 90% 10%,#3b8860 0,transparent 34%),linear-gradient(125deg,#173e33,#245b42 68%,#317451);box-shadow:0 14px 36px #153d2a20}
+#germinacion .germ-titlebar h2{font-family:Inter,"Segoe UI",Arial,sans-serif;font-weight:650;letter-spacing:-.04em}
+#germinacion .germ-tabs{gap:7px;border-color:var(--line);border-radius:13px 13px 0 0;background:#eaf1eb}
+#germinacion .germ-tabs button{border-radius:999px;color:#426053}
+#germinacion .germ-tabs button[aria-selected=true]{background:var(--forest);border-color:var(--forest);box-shadow:0 3px 10px #183f3220}
+#germinacion .germ-panel{border-color:var(--line);border-radius:0 0 15px 15px;box-shadow:var(--shadow)}
+#germinacion .germ-panel h3{font-family:Inter,"Segoe UI",Arial,sans-serif;font-weight:700;letter-spacing:-.025em;color:var(--forest)}
+#germinacion .germ-diseno>div,#germinacion .germ-panel .germ-grupo,#germinacion .germ-panel .germ-bandeja{border-color:var(--line);border-radius:13px;background:#f6faf7}
+#germinacion .germ-bandeja img{border:1px solid var(--line);border-radius:11px;background:#f2f7f3}
+#germinacion .germ-chart{border-color:var(--line);border-radius:13px;box-shadow:0 4px 14px #183f3208}
+#germinacion .germ-chart .chartTitle{fill:#214b37}
+#germinacion .germ-chart .grid{stroke:#e8efea}
+#germinacion .germ-chart .chartBar rect{rx:9}
+
+/* Presentación: diapositivas con la misma identidad */
+.presentacion{max-width:1420px}
+.presentacion .filmina{border-color:var(--line);border-radius:19px;box-shadow:var(--shadow);background:linear-gradient(145deg,#fff,#f8fbf8)}
+.presentacion .filmina h1,.presentacion .filmina h2{font-family:Inter,"Segoe UI",Arial,sans-serif;font-weight:700;letter-spacing:-.045em;color:var(--forest)}
+.presentacion .columnas>section,.presentacion .grupo{border:1px solid var(--line);border-radius:14px;background:#f2f8f3}
+.presentacion .filmina figure img{border:1px solid var(--line);border-radius:13px;background:#f5f8f6}
+.presentacion .entradas-ensayos a{border-color:#cbdccf;border-radius:999px;background:#fff}
+.presentacion .entradas-ensayos a:hover{border-color:var(--forest-2);background:var(--forest-2)}
+.barra-presentacion{border-radius:14px;background:#eaf2ec}
+.barra-presentacion button,.barra-presentacion a{border-radius:999px}
+
+/* Gráficas por variables y paneles de biomasa */
+body:has(#curveSoilTabs){background:var(--canvas)}
+body:has(#curveSoilTabs)>.top{background:var(--forest);border-bottom:0;box-shadow:0 5px 20px #102f251b}
+body:has(#curveSoilTabs)>.top h1{font-family:Inter,"Segoe UI",Arial,sans-serif;font-weight:650;letter-spacing:-.035em}
+body:has(#curveSoilTabs)>.top p{color:#cce5d4}
+.curve-tabs button{border-radius:999px}
+#charts .height-soil,#charts .means-soil{border-color:var(--line);border-radius:13px;background:#fff;box-shadow:0 4px 14px #183f3208}
+#charts .height-soil>h4{background:#eaf4ed;color:#28563c}
+#charts .height-treatment header button,.curve-toolbar button{border-radius:999px}
+
+/* Página de gráficas de biomasa */
+.wrap{max-width:1500px!important;padding:18px clamp(12px,3vw,36px)!important}
+.head,.cards,.wrap>.filters{border-color:var(--line)!important;border-radius:15px!important;box-shadow:var(--shadow)!important}
+.head{background:var(--forest)!important;color:white!important}
+.head h1{font-family:Inter,"Segoe UI",Arial,sans-serif!important;font-weight:650!important;letter-spacing:-.03em}
+.head button,.download{border-radius:999px!important;background:var(--forest-2)!important}
+.wrap>.filters{background:#edf4ef!important}
+.wrap>.filters select{border-radius:9px!important}
+.wrap .chart{border-color:var(--line)!important;border-radius:13px!important;box-shadow:0 3px 12px #183f3208}
+.wrap .cards h2{color:var(--forest);font-family:Inter,"Segoe UI",Arial,sans-serif}
+
+/* Anillos circulares para composición y porcentajes medidos */
+.donut-section-title{margin:16px 0 8px;color:var(--forest);font-size:.95rem}
+.donut-dashboard{display:grid;gap:12px;min-width:0}
+.donut-soil-group,.donut-germ-group{min-width:0;padding:12px;border:1px solid var(--line);border-radius:13px;background:#f7faf8}
+.donut-soil-group>h5,.donut-germ-group>h5{margin:0 0 9px;color:#315641;font-size:.88rem}
+.donut-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.donut-grid-two{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.donut-card{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:flex-start;padding:10px 8px;border:1px solid #e2ebe4;border-radius:12px;background:#fff;text-align:center;box-shadow:0 3px 12px #183f3207}
+.donut-card h5{margin:0;color:var(--donut-color,var(--forest));font-size:.79rem;line-height:1.25}
+.donut-card>p{min-height:2.2em;margin:4px 0;color:#718078;font-size:.67rem;line-height:1.3}
+.donut-plot{display:grid;width:100%;place-items:center}
+.donut-plot svg{display:block;width:clamp(76px,9vw,112px);height:auto;overflow:visible}
+.donut-value{fill:#243e32;font:700 17px Inter,"Segoe UI",Arial,sans-serif}
+.donut-caption{fill:#718078;font:600 7.8px Inter,"Segoe UI",Arial,sans-serif}
+.donut-legend{display:flex;flex-wrap:wrap;gap:7px 15px;padding:0 4px;color:#5e7065;font-size:.72rem}
+.donut-legend span{display:inline-flex;align-items:center;gap:6px}
+.donut-legend i{width:9px;height:9px;border-radius:50%}
+.donut-note{margin:0;color:#6c7b72;font-size:.72rem;line-height:1.45}
+.doc-biomass-donut-figure{margin:18px 0;padding:15px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:var(--shadow);scroll-margin-top:18px}
+.doc-biomass-donut-figure>h4{margin:0 0 5px;color:var(--forest);font-size:1rem}
+.doc-biomass-donut-figure>p{margin:4px 0 12px;color:#62736a;font-size:.82rem;line-height:1.45}
+.doc-biomass-donut-figure>figcaption{margin-top:9px;color:#66776d;font-size:.75rem}
+.donut-presentation{margin:10px 0}
+.donut-presentation .donut-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.donut-presentation .donut-soil-group,.donut-presentation .donut-germ-group{padding:7px}
+.donut-presentation .donut-card{padding:5px 3px;border-radius:9px}
+.donut-presentation .donut-card h5{font-size:.66rem}
+.donut-presentation .donut-card>p{min-height:0;font-size:.57rem}
+.donut-presentation .donut-plot svg{width:clamp(55px,6vw,78px)}
+.donut-presentation .donut-value{font-size:16px}
+.donut-presentation .donut-caption{font-size:7px}
+#germMeans .donut-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+#germMeans .donut-grid-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:700px){.donut-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.donut-presentation .donut-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#germMeans .donut-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.doc-biomass-donut-figure{padding:10px}}
+
+@media(max-width:780px){#inicio .copy{padding:16px;border-radius:17px}#inicio .carrusel-portada{border-radius:17px}.documento-panel{border-radius:0 0 13px 13px}.presentacion .filmina{border-radius:15px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+/* Distribución del tablero y navegación compartida */
+:root {
+  --forest: #183c2b;
+  --forest-2: #24583e;
+  --leaf: #40ad7f;
+  --canvas: #eff4ef;
+  --line: #dce7df;
+}
+
+body { font-family: "Segoe UI", system-ui, sans-serif; }
+.encabezado-institucional, .encabezado-foto {
+  background: var(--forest);
+  color: #fff;
+  border-bottom: 2px solid var(--leaf);
+}
+.encabezado-institucional .nombre-instituciones { color: #e6f0e8; }
+.encabezado-foto > a { background: var(--forest-2); color: #fff; border-color: #56836a; }
+.encabezado-foto > a:hover { background: #347450; }
+
+#inicio .copy, .presentacion #apertura .copy {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(14px, 2.8vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+#inicio .eyebrow, .presentacion #apertura .eyebrow {
+  align-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--forest-2);
+}
+#inicio .eyebrow::before, #inicio .actions a::after { content: none; }
+#inicio h1, .presentacion #apertura h1 {
+  max-width: 27ch;
+  font-size: clamp(23px, min(3.3vw, 5.3svh), 49px);
+  line-height: 1.08;
+  letter-spacing: -.04em;
+}
+#inicio dl { margin-top: 0; }
+#inicio dl > div, .presentacion #apertura dl > div {
+  min-width: 0;
+  flex: 1 1 150px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--canvas);
+}
+#inicio .actions, .presentacion #apertura .actions {
+  max-width: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#inicio .actions a, .presentacion #apertura .actions a {
+  justify-content: flex-start;
+  min-height: 39px;
+  padding: 7px 10px;
+  background: #f1f6f2;
+  border-color: var(--line);
+  box-shadow: none;
+}
+#inicio .actions a:hover, #inicio .actions a:focus-visible,
+.presentacion #apertura .actions a:hover, .presentacion #apertura .actions a:focus-visible {
+  color: #fff;
+  background: var(--forest-2);
+  transform: none;
+}
+#inicio .carrusel-portada, .presentacion #apertura .carrusel-portada {
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.desarrollo-plan { max-width: 1500px; }
+.desarrollo-plan .paper-head {
+  background: #e7f1e9;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--leaf);
+  border-radius: var(--radius);
+}
+.desarrollo-plan .paper-title {
+  max-width: 46ch;
+  font: 650 clamp(25px, 3.2vw, 42px)/1.13 "Segoe UI", sans-serif;
+}
+.documento-tabs, #germinacion .germ-tabs, #growthLayout .growth-tabs {
+  background: var(--forest);
+  border: 1px solid var(--forest);
+  border-radius: 12px;
+  padding: 6px;
+}
+.documento-tabs button, #germinacion .germ-tabs button,
+#growthLayout .growth-tabs button, #growthLayout .growth-home {
+  color: #eaf4eb;
+  border-color: transparent;
+  border-radius: 7px;
+}
+.documento-tabs button:hover, #germinacion .germ-tabs button:hover,
+#growthLayout .growth-tabs button:hover, #growthLayout .growth-home:hover {
+  background: #28573f;
+  color: #fff;
+}
+.documento-tabs button[aria-selected="true"], #germinacion .germ-tabs button[aria-selected="true"],
+#growthLayout .growth-tabs button[aria-selected="true"] {
+  color: #133a28;
+  background: #bce6ca;
+  border-color: transparent;
+  box-shadow: none;
+}
+.documento-panel, #germinacion > .germ-panel { border-radius: 12px; }
+.documento-panel .descargar-figura { color: #fff; }
+.doc-index-group { border-top: 3px solid var(--leaf); }
+.documento-panel .figuras-resultados figcaption { font-weight: 600; }
+.documento-panel .figuras-resultados figure > a:first-child { background: #f3f7f4; }
+
+#germinacion:is(:fullscreen,.germ-full-window) > #germMeans { overflow: auto; }
+#germinacion:is(:fullscreen,.germ-full-window) #germGraficos { flex: none; overflow: visible; }
+.donut-germination {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 6px 0 10px;
+}
+.donut-germination .donut-note, .donut-germination > .donut-legend { grid-column: 1 / -1; }
+.donut-germination .donut-plot svg { width: min(100%, 92px); }
+.donut-card { border-top: 3px solid var(--donut-color, var(--leaf)); }
+.donut-germ-group > h5 { color: var(--donut-color, var(--forest)); }
+.doc-germ-donut-figure { margin: 10px 0 18px; }
+
+.presentacion .filmina:not(#apertura) { border-top: 4px solid var(--leaf); }
+.presentacion .barra-presentacion {
+  padding: 8px;
+  background: var(--forest);
+  color: #fff;
+}
+.presentacion .barra-presentacion a, .presentacion .barra-presentacion button {
+  border-radius: 8px;
+  border-color: #6c937c;
+}
+.acceso-presentacion { border-top: 4px solid var(--leaf); box-shadow: var(--shadow); }
+.wrap { background: var(--canvas); }
+.wrap .chart svg { font-family: "Segoe UI", system-ui, sans-serif; }
+.curve-tabs button { border-radius: 7px; }
+.tiles a, #mediciones .tablewrap {
+  border-color: var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.tiles a { border-top: 3px solid var(--leaf); }
+.tiles a.featured { background: var(--forest-2); }
+#growthLayout .datos-tabs { background: #e7f1e9; }
+#growthLayout .datos-tabs button[aria-selected="true"] { background: var(--forest-2); color: #fff; }
+#growthLayout .leaf-summary > div { background: #eaf4ed; border-color: var(--line); }
+.germ-panel .germ-resultado, .presentacion .barra i { border-radius: 7px; }
+.presentacion .barra i { overflow: hidden; }
+.doc-curvas-chart .plant-index[data-mean="true"] {
+  font-weight: 800;
+  font-size: 11px;
+}
+
+@media (min-width: 1060px) {
+  .documento-shell {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .documento-tabs {
+    position: sticky;
+    top: 12px;
+    flex-direction: column;
+    margin: 0;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+  .documento-tabs button { text-align: left; white-space: normal; }
+  .documento-shell > .paper-footer { grid-column: 2; }
+  #germinacion:fullscreen, #germinacion.germ-full-window {
+    grid-template-columns: 150px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #germinacion .germ-titlebar { grid-column: 1 / -1; }
+  #germinacion:is(:fullscreen,.germ-full-window) .germ-tabs { flex-direction: column; align-self: stretch; }
+  #germinacion:is(:fullscreen,.germ-full-window) .germ-tabs button { flex: 0 0 auto; text-align: left; }
+  #growthLayout:not(:fullscreen):not(.growth-window) {
+    grid-template-columns: 132px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #growthLayout:not(:fullscreen):not(.growth-window) > .growth-tabs {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #growthLayout:not(:fullscreen):not(.growth-window) > .growth-tabs button { flex: 0 0 auto; text-align: left; }
+  #growthLayout:not(:fullscreen):not(.growth-window) .growth-home { border-right: 0; }
+}
+@media (max-width: 860px) {
+  .donut-germination { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1250px) {
+  #growthLayout:fullscreen, #growthLayout.growth-window {
+    grid-template-columns: 124px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 8px;
+  }
+  #growthLayout:is(:fullscreen,.growth-window) > .growth-tabs {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 6px;
+  }
+  #growthLayout:is(:fullscreen,.growth-window) > .growth-tabs button {
+    flex: 0 0 auto;
+    text-align: left;
+  }
+  #growthLayout:is(:fullscreen,.growth-window) .growth-home { border-right: 0; }
+}
+@media (max-width: 780px) and (max-height: 740px) {
+  #inicio .copy { padding: 10px; }
+  #inicio h1 { font-size: clamp(19px, 5.5vw, 28px); }
+  #inicio dl > div { padding: 4px 7px; }
+  #inicio .actions a { min-height: 32px; }
+}
+
+/* Verde petróleo, fondo menta y superficies claras en el tablero. */
+:root {
+  --forest: #226755;
+  --forest-2: #195344;
+  --leaf: #75b9a9;
+  --canvas: #edf3f1;
+  --line: #d9e5e0;
+  --ink: #173b33;
+  --shadow: 0 8px 26px #174b3d12;
+}
+body { background: #d3eae4; }
+.encabezado-institucional, .encabezado-foto {
+  background: var(--forest-2);
+  border-color: var(--leaf);
+}
+
+#inicio.thesis-cover, #apertura.thesis-cover {
+  grid-template-columns: minmax(150px, .5fr) minmax(0, 1.02fr) minmax(0, 1.24fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  align-content: stretch;
+  width: min(94%, 1500px);
+  height: auto;
+  padding: 12px;
+  margin: clamp(12px, 2.5vh, 24px) auto;
+  border: 1px solid #b4d3c9;
+  border-radius: 24px;
+  background: var(--canvas);
+  box-shadow: 0 18px 42px #20574726;
+}
+#inicio.thesis-cover {
+  min-height: min(610px, calc(100svh - 122px));
+}
+.thesis-cover .cover-rail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: clamp(14px, 5vh, 50px);
+  padding: clamp(12px, 1.5vw, 22px);
+  border-radius: 17px;
+  background: var(--forest);
+  color: #fff;
+}
+.cover-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+  font-size: clamp(.85rem, 1.25vw, 1.05rem);
+}
+.thesis-cover .cover-brand img {
+  display: block;
+  flex: none;
+  width: 27px;
+  height: 27px;
+  padding: 4px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: transparent;
+  filter: brightness(0) invert(1);
+}
+#inicio .cover-rail .actions, #apertura .cover-rail .actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin: 0;
+}
+#inicio .cover-rail .actions a, #apertura .cover-rail .actions a {
+  color: #fff;
+  background: #ffffff0d;
+  border-color: #ffffff29;
+  border-radius: 9px;
+  font-size: .84rem;
+  font-weight: 600;
+}
+#inicio .cover-rail .actions a:is(:hover,:focus-visible),
+#apertura .cover-rail .actions a:is(:hover,:focus-visible) {
+  color: var(--forest-2);
+  background: #e0f2eb;
+  border-color: #e0f2eb;
+}
+#inicio.thesis-cover .copy, #apertura.thesis-cover .copy {
+  padding: clamp(14px, 2.5vw, 36px);
+  border: 0;
+  border-radius: 17px;
+  color: var(--ink);
+  box-shadow: none;
+}
+#inicio.thesis-cover h1, #apertura.thesis-cover h1 {
+  color: var(--ink);
+  font-size: clamp(25px, min(3.1vw, 5.4svh), 49px);
+  line-height: 1.1;
+  margin-bottom: clamp(13px, 3vh, 30px);
+}
+#inicio.thesis-cover h1 i, #apertura.thesis-cover h1 i {
+  display: block;
+  margin-top: .55em;
+  font-size: .57em;
+  color: #397968;
+}
+#inicio.thesis-cover dl, #apertura.thesis-cover dl { display: grid; gap: 9px; }
+#inicio.thesis-cover dl > div, #apertura.thesis-cover dl > div {
+  padding: 6px 0 6px 10px;
+  border: 0;
+  border-left: 3px solid var(--leaf);
+  border-radius: 0;
+  background: transparent;
+}
+#inicio.thesis-cover .carrusel-portada, #apertura.thesis-cover .carrusel-portada {
+  min-height: 0;
+  border: 0;
+  border-radius: 17px;
+  background: #c1ded5;
+  box-shadow: none;
+}
+#inicio.thesis-cover .fotos-portada img, #apertura.thesis-cover .fotos-portada img {
+  border: 0;
+  border-radius: 0;
+}
+
+.desarrollo-plan .paper-head,
+.presentacion .filmina:not(#apertura), .acceso-presentacion {
+  background: #fff;
+  border-color: var(--line);
+  box-shadow: var(--shadow);
+}
+.desarrollo-plan .paper-head { border-left-color: var(--leaf); }
+.documento-panel, #germinacion > .germ-panel,
+#growthLayout .panel, #charts .height-soil, #charts .means-soil, .wrap .cards {
+  background: #fff;
+  border-radius: 15px;
+}
+#germinacion .germ-titlebar {
+  background: linear-gradient(110deg, #195344, #2b7b67);
+  border-color: #246959;
+}
+#germinacion:is(:fullscreen,.germ-full-window),
+#growthLayout:is(:fullscreen,.growth-window) { background: var(--canvas); }
+#growthLayout .datos-tabs, .doc-curvas-controls, .wrap > .filters {
+  background: #e2f0ea;
+}
+.documento-tabs button[aria-selected="true"], #germinacion .germ-tabs button[aria-selected="true"],
+#growthLayout .growth-tabs button[aria-selected="true"] {
+  background: #d6eee5;
+  color: #174c3e;
+}
+.curve-tabs button[aria-selected="true"], #germinacion .germ-chart-actions button {
+  background: var(--forest-2);
+  border-color: var(--forest-2);
+}
+.donut-soil-group, .donut-germ-group { background: #edf5f1; }
+.donut-card { box-shadow: none; }
+.donut-plot svg { width: min(100%, 110px); }
+.donut-presentation .donut-plot svg { width: min(100%, 84px); }
+.encabezado-institucional .logos-tesis a:hover { background: #ffffff24; }
+
+@media (max-width: 960px) {
+  #inicio.thesis-cover, #apertura.thesis-cover {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .thesis-cover .cover-rail { grid-column: 1 / -1; gap: 8px; }
+  #inicio .cover-rail .actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #apertura .cover-rail .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  #inicio.thesis-cover, #apertura.thesis-cover {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(140px, 28svh);
+    width: calc(100% - 16px);
+    margin: 8px auto;
+    padding: 7px;
+    gap: 7px;
+    border-radius: 17px;
+  }
+  #inicio .cover-rail .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .thesis-cover .cover-rail { padding: 9px; }
+  #inicio.thesis-cover .copy, #apertura.thesis-cover .copy { padding: 13px; }
+  #inicio.thesis-cover h1, #apertura.thesis-cover h1 { font-size: clamp(22px, 5.8vw, 32px); }
+  #inicio.thesis-cover dl, #apertura.thesis-cover dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Portada: ficha a la izquierda, accesos en el centro, fotos a la derecha. */
+#inicio.thesis-cover, #apertura.thesis-cover {
+  grid-template-columns: minmax(0, 1fr) clamp(132px, 12vw, 168px) minmax(0, 1.16fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "intro navigation photo";
+}
+.thesis-cover .copy { grid-area: intro; text-align: left; }
+.thesis-cover .cover-rail {
+  grid-area: navigation;
+  justify-content: center;
+  gap: clamp(10px, 2vh, 20px);
+  padding: clamp(8px, .9vw, 12px);
+}
+.thesis-cover .carrusel-portada { grid-area: photo; }
+#inicio .cover-rail .actions, #apertura .cover-rail .actions {
+  grid-template-columns: minmax(0, 1fr);
+}
+#inicio .cover-rail .actions a, #apertura .cover-rail .actions a {
+  display: grid;
+  grid-template-columns: 1.45em minmax(0, 1fr);
+  align-items: center;
+  column-gap: 5px;
+  min-height: 42px;
+  padding-inline: 7px;
+}
+.thesis-cover .cover-number {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: .75rem;
+}
+.thesis-cover .cover-brand {
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #ffffff36;
+  font-size: .82rem;
+  text-align: center;
+}
+.thesis-cover .cover-brand img { width: 32px; height: 32px; padding: 2px; }
+#inicio.thesis-cover dl, #apertura.thesis-cover dl {
+  gap: clamp(7px, 1.4vh, 12px);
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+#inicio.thesis-cover dl > div, #apertura.thesis-cover dl > div {
+  padding: 0;
+  border: 0;
+}
+.thesis-cover dl dt { font-size: .68rem; color: var(--forest-2); }
+.thesis-cover dl dd,
+#inicio.thesis-cover dl dd {
+  font-size: clamp(.86rem, 1.3vw, 1.05rem);
+  font-weight: 650;
+  line-height: 1.28;
+}
+@media (max-width: 760px) {
+  #inicio.thesis-cover, #apertura.thesis-cover {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(140px, 26svh);
+    grid-template-areas: "intro" "navigation" "photo";
+  }
+  #inicio .cover-rail .actions, #apertura .cover-rail .actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .thesis-cover .cover-rail { gap: 8px; }
+  .thesis-cover .cover-brand {
+    flex-direction: row;
+    justify-content: center;
+    padding-bottom: 5px;
+  }
+  .thesis-cover .cover-brand img { width: 25px; height: 25px; }
+}
+
+/* Gramática visual compartida por tablas y gráficos. */
+:root {
+  --plot-grid: #e0ece7;
+  --plot-axis: #6f9589;
+  --plot-label: #395f54;
+  --data-header: #dcefe8;
+  --data-alternate: #f3f8f6;
+  --data-highlight: #e2f2eb;
+}
+table {
+  color: var(--ink);
+  background: #fff;
+  font-variant-numeric: tabular-nums;
+}
+table caption {
+  color: var(--forest-2);
+  font-weight: 700;
+  text-align: left;
+}
+table thead th,
+:is(.doc-result-table, .wrap .anovat, #growthLayout) table thead th {
+  color: var(--forest-2);
+  background: var(--data-header);
+  border-color: #c9dfd6;
+  font-weight: 700;
+}
+table tbody :is(th,td),
+:is(.doc-result-table, .wrap .anovat, #growthLayout) table tbody td {
+  border-color: var(--plot-grid);
+}
+table tbody tr:nth-child(even), .doc-result-table tbody tr:nth-child(even) {
+  background: var(--data-alternate);
+}
+table tbody tr:is(:hover,.active,:focus-within),
+:is(.doc-result-table, #growthLayout) table tbody tr:is(:hover,.active,:focus-within) {
+  background: var(--data-highlight);
+}
+:is(.doc-table-scroll, .tabla-plan, .tablewrap, .leaf-details .scroll, .anovat #anova) {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.anovat #anova { overflow-x: auto; }
+
+:is(.germ-chart, .height-scroll, .mean-chart-wrap, .doc-curvas-chart, .wrap .chart) {
+  background: #fff;
+  border-color: var(--line);
+  border-radius: 10px;
+}
+:is(.height-profile, .means-profile, .germ-chart svg, .wrap .chart svg, .normal-chart) {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+:is(.height-profile, .means-profile, .germ-chart, .doc-curvas-chart, .normal-chart)
+  :is(.height-grid, .grid, .gridline) { stroke: var(--plot-grid); }
+:is(.height-profile, .means-profile, .germ-chart, .doc-curvas-chart, .normal-chart)
+  :is(.height-axis, .axis, .axisline) { stroke: var(--plot-axis); }
+:is(.height-profile, .means-profile, .germ-chart, .doc-curvas-chart)
+  :is(.height-tick, .height-axis-title, .height-axis-label, .tick, .note, .legendText) {
+  fill: var(--plot-label);
+}
+#germinacion .germ-chart :is(.chartTitle,.category,.value) { fill: var(--forest-2); }
+.wrap .chart svg text:not([fill]) { fill: var(--plot-label); }
+
+.presentacion :is(.grupo,.graficos), .germ-grupo { border-color: var(--line); }
+.presentacion .grupo, #germinacion .germ-panel .germ-grupo { background: var(--data-alternate); }
+.presentacion .barra i, .germ-resultado i { background: var(--plot-grid); }
+.presentacion .barra b, .germ-resultado b { border-radius: 5px; }
+.donut-caption { fill: var(--plot-label); }
+.documento-panel .figuras-resultados figure {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fff;
+  border-color: var(--line);
+}
+.documento-panel .figuras-resultados figcaption {
+  flex: 1;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--data-alternate);
+  color: var(--forest-2);
+}
+.documento-panel .figuras-resultados .descargar-figura { align-self: start; }
+
+.germ-table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.germ-table-wrap table { width: 100%; border-collapse: collapse; }
+.germ-table-wrap :is(th, td) { padding: 8px 10px; white-space: normal; text-align: left; }
+.germ-table-wrap th[scope="row"] { border-inline-start: 4px solid var(--treatment-color, var(--leaf)); font-weight: 650; }
+.germ-table-wrap td { white-space: nowrap; }
+#germinacion:is(:fullscreen,.germ-full-window) > #germTable { overflow: auto; }
+#germinacion .germ-chart {
+  background: #f6faf8;
+  border: 1px solid var(--line);
+  padding: clamp(3px, 1vw, 12px);
+}
+#germinacion .germ-chart svg { border-radius: 8px; }
+#germinacion .germ-chart .grid { stroke: var(--plot-grid); }
+#germinacion .germ-chart .axis { stroke: var(--plot-axis); }
+#germinacion .germ-chart .chartBar rect { rx: 10px; }
+.presentacion .germ-table-wrap { margin-block: 8px; }
+.presentacion .germ-table-wrap :is(th,td) { font-size: clamp(.72rem, 1.2vw, .96rem); }

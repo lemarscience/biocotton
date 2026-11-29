@@ -3,10 +3,16 @@ const CURVA_FOTOS_CACHE=new Map();
 const CURVA_STORAGE_KEY="algodon-bloque3-calibracion-v1";
 try{window.algodonCalibracionesActivas=window.algodonCalibracionesActivas||JSON.parse(localStorage.getItem(CURVA_STORAGE_KEY)||"{}")}catch{window.algodonCalibracionesActivas=window.algodonCalibracionesActivas||{}}
 window.addEventListener("storage",e=>{if(e.key===CURVA_STORAGE_KEY){try{window.algodonCalibracionesActivas=JSON.parse(e.newValue||"{}")||{}}catch{window.algodonCalibracionesActivas={}}window.dispatchEvent(new Event("algodon-calibracion-actualizada"))}});
+const BIOMASA_POR_MACETA=new Map((window.DATOS_BIOMASA?.observaciones||[]).map(d=>[String(d.BLOQUE)+String(d.POSICION),d]));
+function biomasaDe(p,campo){const m=String(p.id||"").match(/^([1-3])([A-H]\d{1,2})$/);return m?Number(BIOMASA_POR_MACETA.get(m[1]+m[2])?.[campo]):NaN}
 const CURVA_VARIABLES={
  altura:{label:"Altura final",unit:"cm",digits:1,value:p=>Number(p.altura)},
  area:{label:"Área foliar",unit:"cm²",digits:1,value:p=>Number(FOLIAR[p.id]?.total??PRELIMINARES[p.id]?.area_cm2)},
  peso:{label:"Peso seco de hojas",unit:"g",digits:3,value:p=>Number(PRELIMINARES[p.id]?.hojas_g)},
+ pesoRaizSeco:{label:"Peso seco de raíces",unit:"g",digits:3,value:p=>biomasaDe(p,"Raiz peso seco(g)")},
+ pesoTallo:{label:"Peso seco de tallo",unit:"g",digits:3,value:p=>biomasaDe(p,"Tallo peso seco(g)")},
+ pesoPimpollos:{label:"Peso seco de pimpollos y flores",unit:"g",digits:3,value:p=>biomasaDe(p,"Pimpollos/flor,Peso seco (g)")},
+ pesoTotalSeco:{label:"Peso seco total",unit:"g",digits:3,value:p=>biomasaDe(p,"TOTAL PS(g)")},
  nudos:{label:"Nudos totales",unit:"nudos",digits:0,value:p=>Number(PRELIMINARES[p.id]?.nudos)},
  raiz:{label:"Volumen de raíces",unit:"mL",digits:1,value:p=>Number(PRELIMINARES[p.id]?.raiz_ml)},
  pimpollos:{label:"Pimpollos",unit:"unidades",digits:0,value:p=>(PRELIMINARES[p.id]?.eventos||[]).reduce((n,e)=>n+Number(e.pimpollos||0),0)},

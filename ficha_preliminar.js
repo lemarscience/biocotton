@@ -1,9 +1,11 @@
 "use strict";
 const fichaPreliminar=document.createElement("section");
 fichaPreliminar.className="ficha-preliminar";
-document.querySelector(".leaf-pair").after(fichaPreliminar);
+document.querySelector("#leafDataDialog .leaf-details").after(fichaPreliminar);
 function mostrarPreliminares(id){
  const d=PRELIMINARES[id];
+ if(!d){fichaPreliminar.hidden=true;return}
+ fichaPreliminar.hidden=false;
  const numero=n=>n.toLocaleString("es-AR",{maximumFractionDigits:3});
  const lista=d.eventos.map(e=>e.nudo+" · "+(e.flores?"flor":e.pimpollos===2?"2 pimpollos":"pimpollo"));
  const pimp=d.eventos.reduce((s,e)=>s+e.pimpollos,0),flores=d.eventos.reduce((s,e)=>s+e.flores,0);

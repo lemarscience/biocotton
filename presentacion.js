@@ -1,13 +1,21 @@
 "use strict";
 const colores={"Aminoácidos":"#2368aa","Hormonal":"#b93840","Trichoderma":"#24764e","Testigo":"#606c76"};
 const variables={altura:"altura_cm",area:"area_cm2",raiz:"raiz_ml",peso:"hojas_g"};
+const biomassMeans = window.DATOS_BIOMASA?.medias || [];
+const biomassCodes = {"Aminoácidos":"BIO3","Hormonal":"BIO1","Trichoderma":"BIO2","Testigo":"TESTIGO"};
+const totalDryWeight = "TOTAL PS(g)";
+const rootVolume = "Volumen raices(mL)";
+const biomassMean = (soil, treatment, variable) => biomassMeans.find(row =>
+ row.suelo === soil.toUpperCase() && row.tratamiento === biomassCodes[treatment] && row.variable === variable);
 const formato=new Intl.NumberFormat("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2});
-for(const grafico of document.querySelectorAll(".graficos")){
+for(const grafico of document.querySelectorAll(".graficos[data-variable]")){
  const clave=variables[grafico.dataset.variable];
  const suelos=["Pobre","Rico"].map(suelo=>({
   suelo,datos:Object.keys(colores).map(tratamiento=>{
    const valores=PLANTAS.filter(p=>p.sueloTipo===suelo&&p.tratamiento===tratamiento).map(p=>PRELIMINARES[p.id]?.[clave]).filter(Number.isFinite);
-   const media=valores.length?valores.reduce((s,v)=>s+v,0)/valores.length:null;
+   const media=grafico.dataset.variable==="pesoTotal"
+    ? biomassMean(suelo, tratamiento, totalDryWeight)?.media ?? null
+    : valores.length?valores.reduce((s,v)=>s+v,0)/valores.length:null;
    return {tratamiento,media};
   })
  }));
@@ -17,14 +25,50 @@ for(const grafico of document.querySelectorAll(".graficos")){
 }
 
 const germColores=[["testigo","Testigo","#606c76"],["bio1","Hormonal","#b93840"],["bio2","Trichoderma","#24764e"],["bio3","Aminoácidos","#2368aa"]];
+function addSlideResult(table, label, values, color) {
+ const row = table.insertRow();
+ const heading = document.createElement("th");
+ heading.scope = "row";
+ heading.textContent = label;
+ heading.style.setProperty("--treatment-color", color);
+ row.append(heading);
+ for (const value of values) row.insertCell().textContent = value;
+}
+const germTable = document.getElementById("slideGermResults");
+for (const [key, label, color] of germColores) {
+ const values = ["env", "sin"].flatMap(state => ["emergencia", "normalidad"].map(variable => {
+  const sample = [1, 2, 3].map(rep => GERMINACION[12][`${key}-${state}-${rep}`]?.[variable]).filter(Number.isFinite);
+  if (!sample.length) return "—";
+  const mean = sample.reduce((sum, value) => sum + value, 0) / sample.length;
+  const sd = sample.length > 1 ? Math.sqrt(sample.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (sample.length - 1)) : null;
+  return formato.format(mean) + " ± " + (sd === null ? "—" : formato.format(sd));
+ }));
+ addSlideResult(germTable, label, values, color);
+}
+const growthTable = document.getElementById("slideGrowthResults");
+for (const soil of ["Pobre", "Rico"]) {
+ for (const [label, color] of Object.entries(colores)) {
+  const values = [rootVolume, totalDryWeight].map(variable => {
+   const row = biomassMean(soil, label, variable);
+   return row ? `${formato.format(row.media)} ± ${formato.format(row.desvio)} · ${row.duncan || "—"}` : "—";
+  });
+  addSlideResult(growthTable, soil + " · " + label, values, color);
+ }
+}
 for(const grafico of document.querySelectorAll("[data-germ-dia]")){
  const registros=GERMINACION[grafico.dataset.germDia];
- grafico.innerHTML=[["env","Envejecidas"],["sin","Sin envejecer"]].map(([estado,titulo])=>{
-  const barras=germColores.map(([tr,nombre,color])=>{
-   const values=[1,2,3].map(rep=>registros[[tr,estado,rep].join("-")].emergencia);
-   const media=values.reduce((s,v)=>s+v,0)/values.length;
-   return '<div class="barra"><span>'+nombre+'</span><i aria-hidden="true"><b style="background:'+color+';width:'+media+'%"></b></i><strong>'+formato.format(media)+' %</strong></div>';
-  }).join("");
+ const metric = grafico.dataset.germVariable || "emergencia";
+ const unit = metric === "emergencia" ? "%" : "cm";
+ const groups = [["env","Envejecidas"],["sin","Sin envejecer"]].map(([estado,titulo])=>({
+  titulo,
+  means: germColores.map(([tr,nombre,color])=>{
+   const values=[1,2,3].map(rep=>registros[[tr,estado,rep].join("-")]?.[metric]).filter(Number.isFinite);
+   return {nombre, color, media: values.length ? values.reduce((s,v)=>s+v,0)/values.length : null};
+  })
+ }));
+ const max = unit === "%" ? 100 : Math.max(1, ...groups.flatMap(group => group.means.map(row => row.media ?? 0)));
+ grafico.innerHTML=groups.map(({titulo, means})=>{
+  const barras=means.map(({nombre,color,media})=>'<div class="barra"><span>'+nombre+'</span><i aria-hidden="true"><b style="background:'+color+';width:'+((media??0)/max*100)+'%"></b></i><strong>'+(media===null?"—":formato.format(media)+" "+unit)+'</strong></div>').join("");
   return '<div class="grupo"><strong>'+titulo+'</strong>'+barras+'</div>';
  }).join("");
 }

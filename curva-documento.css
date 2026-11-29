@@ -1,0 +1,33 @@
+.documento-curvas-fotograficas{margin:18px 0 24px;padding:clamp(12px,2vw,20px);border:1px solid #d6e1d6;border-radius:10px;background:#f8faf7;scroll-margin-top:16px}
+.documento-curvas-fotograficas>h4{margin:0 0 6px;color:#245342;font-size:1.08rem}
+.doc-curvas-note{margin:0 0 12px;color:#5d6a63;font-size:.85rem;line-height:1.5}
+.doc-curvas-controls{display:flex;flex-wrap:wrap;gap:9px 14px;align-items:end;margin:0 0 12px;padding:10px;background:#edf3eb;border:1px solid #dce6da;border-radius:7px}
+.doc-curvas-controls label{display:grid;gap:4px;color:#315442;font-size:.78rem;font-weight:650}
+.doc-curvas-controls select{min-width:170px;max-width:100%;padding:7px 26px 7px 9px;border:1px solid #bdcdbd;border-radius:6px;background:#fff;color:#26382f;font:inherit;font-size:.82rem}
+.doc-curvas-chart{min-width:0;overflow-x:auto;padding:8px;border:1px solid #dfe7de;border-radius:7px;background:#fff}
+.doc-curvas-chart .curve-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.doc-curvas-chart .curve-title{margin:0;color:#245342;font-size:1rem}
+.doc-curvas-chart .curve-toolbar .hint{margin:3px 0;color:#5d6a63;font-size:.75rem}
+.doc-curvas-chart .curve-actions{display:flex;gap:6px;flex-wrap:wrap}
+.doc-curvas-chart button{padding:6px 9px;border:1px solid #bdcdbd;border-radius:6px;background:#f5f8f4;color:#245342;font:600 .75rem "Segoe UI",Arial,sans-serif;cursor:pointer}
+.doc-curvas-chart button:hover{background:#e6efe4}
+.doc-curvas-chart .height-soil,.doc-curvas-chart .means-soil{margin:8px 0;overflow:hidden;border:1px solid #dce5dc;border-radius:7px;background:#fff}
+.doc-curvas-chart .height-soil>h4{margin:0;padding:8px 12px;background:#e9f0e7;color:#245342;font-size:1rem;text-transform:capitalize}
+.doc-curvas-chart .height-treatment{padding:8px 10px;border-top:1px solid #e5ebe4}
+.doc-curvas-chart .height-treatment header,.doc-curvas-chart .means-soil>header{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 6px;color:#52665a;font-size:.75rem}
+.doc-curvas-chart .height-treatment header strong{color:var(--treatment);font-size:.85rem}
+.doc-curvas-chart .height-treatment header button{margin-left:auto}
+.doc-curvas-chart .height-scroll,.doc-curvas-chart .mean-chart-wrap{overflow-x:auto;border-radius:5px;background:linear-gradient(#fff,#f9fbf8)}
+.doc-curvas-chart .height-profile,.doc-curvas-chart .means-profile{display:block;width:100%;height:auto;min-width:900px;font:12px "Segoe UI",Arial,sans-serif}
+.doc-curvas-chart .height-grid{stroke:#dce5de;stroke-width:1}
+.doc-curvas-chart .height-axis{stroke:#809388;stroke-width:1.2;fill:none}
+.doc-curvas-chart .height-tick,.doc-curvas-chart .plant-id,.doc-curvas-chart .height-axis-label,.doc-curvas-chart .height-axis-title,.doc-curvas-chart .means-n{fill:#53685e}
+.doc-curvas-chart .plant-name{font-size:8px;font-weight:700}
+.doc-curvas-chart .plant-index{font-size:9px}
+.doc-curvas-chart .mean-value,.doc-curvas-chart .means-treatment,.doc-curvas-chart .mean-representative{font-size:12px;font-weight:700}
+.doc-curvas-chart .mean-halo{fill:none;stroke:#d99824;stroke-width:2.7}
+.doc-curvas-chart .height-plant{cursor:pointer}
+.doc-curvas-chart .height-plant:hover,.doc-curvas-chart .height-plant:focus{filter:drop-shadow(0 0 2px #284d3a);outline:none}
+.doc-curvas-chart .height-trend,.doc-curvas-chart .mean-trend{filter:drop-shadow(0 1px 1px #fff)}
+.doc-curvas-status{margin:8px 0 0;padding:8px 10px;border-radius:6px;background:#eef3eb;color:#355343;font-size:.8rem}
+@media(max-width:600px){.documento-curvas-fotograficas{padding:10px}.doc-curvas-controls{display:grid;grid-template-columns:1fr 1fr;padding:8px}.doc-curvas-controls label:first-child{grid-column:1/-1}.doc-curvas-controls select{min-width:0;width:100%}.doc-curvas-chart{padding:5px}.doc-curvas-chart .height-treatment{padding:7px 5px}.doc-curvas-chart .height-treatment header{gap:4px 7px}.doc-curvas-chart .height-treatment header span.extremes,.doc-curvas-chart .height-treatment header .representative{display:none}}

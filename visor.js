@@ -10,6 +10,9 @@ const variablesGrupo={
  afe:["Área foliar específica","cm²/g",d=>d.peso>0?PRELIMINARES[d.id].area_cm2/d.peso:null]
 };
 const $=id=>document.getElementById(id), canvas=$("scene"), ctx=canvas.getContext("2d");
+const toggleFilters=$("toggleFilters"), filterPanel=$("plantFilters"), toggleSelection=$("toggleSelectionData"), selectionPanel=$("estadisticas");
+toggleFilters.onclick=()=>{const open=toggleFilters.getAttribute("aria-expanded")==="true";toggleFilters.setAttribute("aria-expanded",String(!open));toggleFilters.textContent=open?"▸ Filtros":"▾ Filtros";filterPanel.hidden=open};
+toggleSelection.onclick=()=>{const open=toggleSelection.getAttribute("aria-expanded")==="true";toggleSelection.setAttribute("aria-expanded",String(!open));toggleSelection.textContent=open?"▸ Datos":"▾ Datos";$("datosLaterales").hidden=open};
 const rows="ABCDEFGH", photos=new Map(), review=$("review"), rc=review.getContext("2d"), calPreview=$("calPreview"),pc=calPreview.getContext("2d");
 const palette={"Aminoácidos":"#2368aa","Hormonal":"#b93840","Testigo":"#606c76","Trichoderma":"#24764e"};
 const defaults=[16,14], storageKey="algodon-bloque3-calibracion-v1";

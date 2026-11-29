@@ -15,11 +15,11 @@
  ];
  const fmt=new Intl.NumberFormat("es-AR",{maximumFractionDigits:2});
  const variable=$g("germVariable"),tratamiento=$g("germTratamiento"),estado=$g("germEstado"),rep=$g("germRep"),diaFoto=$g("germDia"),seccionGerm=$g("germinacion");
- const tabNames={germResults:"Resultados",germMeans:"Medias",germBandejas:"Bandejas",germDesign:"Diseno",germMetodo:"Criterios"};
+ const tabNames={germResults:"Resultados",germMeans:"Medias",germTable:"Tabla",germBandejas:"Bandejas",germDesign:"Diseno",germMetodo:"Criterios"};
  const germTabs=Object.keys(tabNames);
  function activarTab(id){for(const panelId of germTabs){const activa=panelId===id,panel=$g(panelId),boton=$g("tabGerm"+tabNames[panelId]);panel.hidden=!activa;boton.setAttribute("aria-selected",String(activa));boton.tabIndex=activa?0:-1}}
  for(const panelId of germTabs)$g("tabGerm"+tabNames[panelId]).onclick=()=>activarTab(panelId);
- seccionGerm.querySelector(".germ-tabs").onkeydown=e=>{const ids=germTabs.map(id=>"tabGerm"+tabNames[id]),i=ids.indexOf(e.target.id);if(i<0)return;const next={ArrowLeft:(i+ids.length-1)%ids.length,ArrowRight:(i+1)%ids.length,Home:0,End:ids.length-1}[e.key];if(next===undefined)return;e.preventDefault();$g(ids[next]).click();$g(ids[next]).focus()};
+ seccionGerm.querySelector(".germ-tabs").onkeydown=e=>{const ids=germTabs.map(id=>"tabGerm"+tabNames[id]),i=ids.indexOf(e.target.id);if(i<0)return;const next={ArrowLeft:(i+ids.length-1)%ids.length,ArrowUp:(i+ids.length-1)%ids.length,ArrowRight:(i+1)%ids.length,ArrowDown:(i+1)%ids.length,Home:0,End:ids.length-1}[e.key];if(next===undefined)return;e.preventDefault();$g(ids[next]).click();$g(ids[next]).focus()};
  const fullscreenBtn=$g("germFullscreen");
  async function alternarPantallaGerm(){if(document.fullscreenElement===seccionGerm){await document.exitFullscreen()}else{try{await seccionGerm.requestFullscreen()}catch{seccionGerm.classList.toggle("germ-full-window",location.hash==="#germinacion")}}}
  fullscreenBtn.onclick=alternarPantallaGerm;
@@ -28,6 +28,12 @@
  function vistaInicialGerminacion(){const abierta=location.hash==="#germinacion",inmersiva=document.fullscreenElement===seccionGerm;seccionGerm.classList.toggle("germ-full-window",abierta||inmersiva);fullscreenBtn.textContent=inmersiva?"Salir de pantalla completa":"Pantalla completa";fullscreenBtn.setAttribute("aria-pressed",String(inmersiva))}
  window.addEventListener("hashchange",vistaInicialGerminacion);vistaInicialGerminacion();
  for(const [i,def] of variables.entries())variable.add(new Option(def[2],i));
+ const tableVariable = $g("germTableVariable");
+ tableVariable.replaceChildren(...[...variable.options].map(option => option.cloneNode(true)));
+ tableVariable.onchange = () => {
+  variable.value = tableVariable.value;
+  variable.dispatchEvent(new Event("change"));
+ };
  for(const [id,[nombre]] of Object.entries(tratamientos))tratamiento.add(new Option(nombre,id));
  for(const [id,nombre] of Object.entries(estados))estado.add(new Option(nombre,id));
 
@@ -39,7 +45,7 @@
  }
  function escapeSvg(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]))}
  function dibujarComparacion(dia,metrica,titulo,unidad){
-  const W=1200,H=680,left=112,right=32,top=74,bottom=132,plotW=W-left-right,plotH=H-top-bottom,base=top+plotH;
+  const W=1200,H=570,left=100,right=32,top=66,bottom=110,plotW=W-left-right,plotH=H-top-bottom,base=top+plotH;
   const datos=Object.keys(tratamientos).map(tr=>({tr,estados:Object.keys(estados).map(sem=>({sem,...resumen(dia,metrica,tr,sem)}))}));
   const techo=unidad==="%"?100:Math.max(1,Math.ceil(Math.max(...datos.flatMap(d=>d.estados.map(x=>x.media+x.de)))/5)*5),paso=techo/4;
   const piezas=[`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="group" aria-labelledby="germSvgTitle germSvgDesc"><title id="germSvgTitle">${escapeSvg(titulo)}</title><desc id="germSvgDesc">Medias y desviación estándar para cuatro tratamientos, comparando semillas envejecidas y sin envejecer.</desc><rect width="${W}" height="${H}" fill="#fff"/><text x="${left}" y="36" class="chartTitle">${escapeSvg(titulo)}</text>`];
@@ -63,6 +69,21 @@
   const [dia,metrica,,unidad,criterio]=variables[variable.value];
   diaFoto.value=String(dia);
   $g("germCriterio").textContent=criterio;
+  tableVariable.value = variable.value;
+  $g("germTableCaption").textContent = variables[variable.value][2] + " (" + unidad + "). DE calculado entre bandejas.";
+  $g("germTableRows").replaceChildren(...Object.entries(tratamientos).map(([key, [label, color]]) => {
+   const row = document.createElement("tr");
+   const name = document.createElement("th");
+   name.scope = "row";
+   name.textContent = label;
+   name.style.setProperty("--treatment-color", color);
+   row.append(name);
+   for (const state of Object.keys(estados)) {
+    const {media, de, n} = resumen(dia, metrica, key, state);
+    row.insertCell().textContent = n ? fmt.format(media) + " ± " + fmt.format(de) + " · n = " + n : "—";
+   }
+   return row;
+  }));
   dibujarComparacion(dia,metrica,variables[variable.value][2],unidad);
   const grupos=Object.entries(estados).map(([id,nombre])=>({id,nombre,datos:Object.keys(tratamientos).map(tr=>({tr,...resumen(dia,metrica,tr,id)}))}));
   const max=unidad==="%"?100:Math.ceil(Math.max(...grupos.flatMap(g=>g.datos.map(d=>d.media))));
@@ -82,9 +103,44 @@
   $g("germGraficos").replaceChildren(...secciones);
  }
  $g("germExport").onclick=()=>{
-  const svg=$g("germChart").querySelector("svg"),xml=new XMLSerializer().serializeToString(svg),url=URL.createObjectURL(new Blob([xml],{type:"image/svg+xml;charset=utf-8"})),img=new Image();
+  const svg = $g("germChart").querySelector("svg");
+  const exportSvg = svg.cloneNode(true);
+  const sourceNodes = svg.querySelectorAll("text, line, rect");
+  const exportNodes = exportSvg.querySelectorAll("text, line, rect");
+  const chartProperties = ["fill", "fill-opacity", "stroke", "stroke-width", "font-family", "font-size", "font-weight", "rx"];
+  sourceNodes.forEach((node, index) => {
+   const styles = getComputedStyle(node);
+   for (const property of chartProperties) {
+    exportNodes[index].style.setProperty(property, styles.getPropertyValue(property));
+   }
+  });
+  const xml = new XMLSerializer().serializeToString(exportSvg);
+  const url = URL.createObjectURL(new Blob([xml], {type:"image/svg+xml;charset=utf-8"}));
+  const img = new Image();
   const status=$g("germExportStatus");status.textContent="Preparando PNG 4K…";
-  img.onload=()=>{const canvas=document.createElement("canvas");canvas.width=3840;canvas.height=2160;const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>{URL.revokeObjectURL(url);if(!blob){status.textContent="No se pudo generar el PNG.";return}const a=document.createElement("a"),link=URL.createObjectURL(blob);a.href=link;a.download="germinacion-dia"+variables[variable.value][0]+"-"+variables[variable.value][1]+".png";a.click();setTimeout(()=>URL.revokeObjectURL(link),1200);status.textContent="PNG 4K descargado."},"image/png")};
+  const [exportDay, exportMetric] = variables[variable.value];
+  img.onload = () => {
+   const canvas = document.createElement("canvas");
+   canvas.width = 3840;
+   canvas.height = 2160;
+   const ctx = canvas.getContext("2d");
+   const view = svg.viewBox.baseVal;
+   const scale = Math.min(canvas.width / view.width, canvas.height / view.height);
+   const width = view.width * scale, height = view.height * scale;
+   ctx.fillStyle = "#fff";
+   ctx.fillRect(0, 0, canvas.width, canvas.height);
+   ctx.drawImage(img, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+   canvas.toBlob(blob => {
+    URL.revokeObjectURL(url);
+    if (!blob) { status.textContent = "No se pudo generar el PNG."; return; }
+    const a = document.createElement("a"), link = URL.createObjectURL(blob);
+    a.href = link;
+    a.download = "germinacion-dia" + exportDay + "-" + exportMetric + ".png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(link), 1200);
+    status.textContent = "PNG 4K descargado.";
+   }, "image/png");
+  };
   img.onerror=()=>{URL.revokeObjectURL(url);status.textContent="No se pudo generar el PNG."};img.src=url;
  };
  function ficha(dia,id){

@@ -6,6 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><title>BIOESTIMULANTES · Presentación · Gonzalez Leandro Martín</title>
 <link rel="stylesheet" href="portal.css?v=2">
 <link rel="stylesheet" href="presentacion.css">
+<link rel="stylesheet" href="modern-theme.css?v=8">
 <link rel="stylesheet" href="marcas.css">
 </head>
 <body>
@@ -21,10 +22,15 @@
 </section>
 <main class="presentacion" id="presentacion" tabindex="-1" hidden>
  <div id="filminas">
-  <article id="apertura" class="filmina cover apertura-portada"><div class="copy"><p class="eyebrow">Trabajo final de graduación · Ingeniería Agronómica</p><h1>Efecto de Bioestimulantes en la Germinación y en el Crecimiento Vegetativo del Cultivo de Algodón <i>(Gossypium hirsutum L.)</i></h1><dl><div><dt>Autor</dt><dd>Gonzalez Leandro Martín</dd></div><div><dt>Director de tesis</dt><dd>Ing. Agr. (Dr.) José Ramón Tarragó</dd></div></dl><nav class="actions" aria-label="Secciones del trabajo">
-<a href="index.html#germinacion">1. Ensayo de Germinación</a>
-<a href="visor.html">2. Ensayo Crecimiento vegetativo</a>
-</nav></div><figure class="carrusel-portada" aria-label="Fotos del ensayo de algodón">
+  <article id="apertura" class="filmina cover apertura-portada thesis-cover">
+<div class="copy"><p class="eyebrow">Trabajo final de graduación · Ingeniería Agronómica</p><h1>Efecto de bioestimulantes en la germinación y en el crecimiento vegetativo del cultivo de algodón <i>(Gossypium hirsutum L.)</i></h1><dl><div><dt>Autor</dt><dd>Gonzalez Leandro Martín</dd></div><div><dt>Director de tesis</dt><dd>Ing. Agr. (Dr.) Tarragó, José Ramón</dd></div></dl></div>
+<aside class="cover-rail">
+<p class="cover-brand"><img src="favicon.svg" alt="">Bioestimulantes</p>
+<nav class="actions" aria-label="Ensayos del trabajo">
+<a href="index.html#germinacion"><span class="cover-number" aria-hidden="true">1</span><span>Ensayo de Germinación</span></a>
+<a href="visor.html"><span class="cover-number" aria-hidden="true">2</span><span>Ensayo de crecimiento vegetativo</span></a>
+</nav></aside>
+<figure class="carrusel-portada" aria-label="Fotos del ensayo de algodón">
 <div id="fotosPortada" class="fotos-portada">
 <img src="portada-slide-01.webp" alt="Foto 1 del ensayo · 13/03/2026" class="foto-activa" decoding="async" fetchpriority="high">
 <img data-src="portada-slide-02.webp" alt="Foto 2 del ensayo · 24/03/2026" decoding="async" aria-hidden="true">
@@ -152,6 +158,21 @@
    <p class="nota">El indicador incluye plántulas de aspecto normal y dudoso. El porcentaje de aspecto normal se informa por separado en el ensayo.</p>
    <a href="index.html?variable=1#germinacion">Explorar los datos del día 12 →</a></div>
   </article>
+  <article id="germinacion-normalidad" class="filmina" hidden>
+   <div><p class="eyebrow">Ensayo de germinación · Día 12</p><h2>Plántulas de aspecto normal</h2>
+   <div class="donut-presentation" data-donut-germination="true"></div></div>
+  </article>
+  <article id="germinacion-longitud" class="filmina" hidden>
+   <div><p class="eyebrow">Resultados · Germinación</p><h2>Longitud del eje visible y de la raíz principal</h2>
+   <div class="columnas mediciones"><section><h3>Día 5 · Eje visible (cm)</h3><div class="graficos" data-germ-dia="5" data-germ-variable="eje"></div></section>
+   <section><h3>Día 12 · Raíz principal (cm)</h3><div class="graficos" data-germ-dia="12" data-germ-variable="raiz"></div></section></div>
+   <p class="nota">Cada barra muestra la media de tres bandejas. Los dos indicadores se midieron con criterios distintos.</p></div>
+  </article>
+  <article id="germinacion-resultados" class="filmina" hidden>
+   <div><p class="eyebrow">Resultados · Germinación</p><h2>Emergencia y aspecto normal al día 12</h2>
+   <div class="germ-table-wrap"><table><thead><tr><th rowspan="2" scope="col">Tratamiento</th><th colspan="2" scope="colgroup">Envejecidas</th><th colspan="2" scope="colgroup">Sin envejecer</th></tr><tr><th scope="col">Emergencia</th><th scope="col">Aspecto normal</th><th scope="col">Emergencia</th><th scope="col">Aspecto normal</th></tr></thead><tbody id="slideGermResults"></tbody></table></div>
+   <p class="nota">Media ± DE en porcentaje. Tres bandejas por combinación.</p></div>
+  </article>
   <article id="crecimiento-diseno" class="filmina" hidden>
    <div><p class="eyebrow">Diseño del ensayo de crecimiento</p><h2>240 macetas en tres bloques</h2>
    <div class="columnas"><section><h3>Mesada</h3><p>80 macetas por bloque, dispuestas en 8 filas y 10 columnas.</p><p>Desde la puerta hacia las ventanas traseras, los bloques siguen el orden 3, 2 y 1.</p></section>
@@ -174,7 +195,30 @@
   <article id="crecimiento-raices" class="filmina" hidden>
    <div><p class="eyebrow">Resultados preliminares · tres bloques</p><h2>Volumen de raíces y peso seco de hojas</h2>
    <div class="columnas mediciones"><section><h3>Volumen de raíces (mL)</h3><div class="graficos" data-variable="raiz"></div></section><section><h3>Peso seco de hojas (g)</h3><div class="graficos" data-variable="peso"></div></section></div>
-   <p class="nota">Cada media corresponde a 30 macetas del mismo suelo y tratamiento. Pesos secos de tallos, raíces y pimpollos pendientes.</p></div>
+   <p class="nota">Cada media corresponde a 30 macetas del mismo suelo y tratamiento. Los pesos secos de raíces, hojas, tallos y estructuras reproductivas se comparan por separado según el suelo y el tratamiento.</p></div>
+  </article>
+  <article id="crecimiento-biomasa" class="filmina" hidden>
+   <div><p class="eyebrow">Ensayo de crecimiento vegetativo</p><h2>Composición del peso seco por órgano</h2>
+   <div class="donut-presentation" data-donut-biomass="true"></div></div>
+  </article>
+  <article id="crecimiento-resultados" class="filmina" hidden>
+   <div><p class="eyebrow">Resultados · Crecimiento vegetativo</p><h2>Volumen de raíces y peso seco total</h2>
+   <div class="germ-table-wrap"><table><thead><tr><th scope="col">Suelo y tratamiento</th><th scope="col">Volumen (mL)</th><th scope="col">Peso seco total (g)</th></tr></thead><tbody id="slideGrowthResults"></tbody></table></div>
+   <p class="nota">Media ± DE. Las letras de Duncan se comparan dentro del mismo suelo y variable.</p></div>
+  </article>
+  <article id="crecimiento-peso-total" class="filmina" hidden>
+   <div><p class="eyebrow">Resultados · Biomasa</p><h2>Peso seco total por suelo y tratamiento</h2>
+   <div class="graficos" data-variable="pesoTotal"></div><p class="nota">Media en gramos. Misma escala para ambos suelos.</p></div>
+  </article>
+  <article id="discusion" class="filmina" hidden>
+   <div><p class="eyebrow">Discusión</p><h2>Cómo interpretar las diferencias</h2>
+   <div class="columnas"><section><h3>Germinación</h3><p>La emergencia visible al día 12 incluye plántulas normales y dudosas. Por eso la proporción de aspecto normal se informa por separado. Las medias y los desvíos describen la variación entre bandejas.</p></section>
+   <section><h3>Crecimiento vegetativo</h3><p>En suelo rico, Trichoderma alcanzó el mayor volumen medio de raíces (7,2 mL). Los aminoácidos y el tratamiento hormonal obtuvieron las mayores medias de peso seco total (8,02 y 7,81 g).</p><p>El ANOVA detectó interacción suelo × tratamiento en el peso seco de hojas y de pimpollos y flores. Para esas variables, la respuesta se interpreta dentro de cada suelo.</p></section></div></div>
+  </article>
+  <article id="resumen-resultados" class="filmina" hidden>
+   <div><p class="eyebrow">Resumen de resultados</p><h2>Respuesta según el ensayo y el suelo</h2>
+   <div class="columnas"><section><h3>Germinación</h3><p>Se evaluaron 24 bandejas al día 5 y al día 12. El estado de la semilla se mantiene separado en todas las comparaciones.</p></section>
+   <section><h3>Crecimiento vegetativo</h3><p>Se evaluaron 240 macetas en tres bloques. Para volumen radical y peso seco total, Duncan agrupó a los cuatro tratamientos en una misma letra en suelo pobre. En suelo rico aparecieron diferencias.</p></section></div></div>
   </article>
   <article id="crecimiento-fichas" class="filmina" hidden>
    <div><p class="eyebrow">Consulta de los resultados</p><h2>Del promedio a cada maceta</h2>
@@ -195,6 +239,6 @@
   </nav>
  </div>
 </main>
-<script src="escena.js"></script><script src="preliminares.js"></script><script src="datos_germinacion.js"></script><script src="carrusel-portada.js"></script><script src="presentacion.js"></script>
+<script src="escena.js"></script><script src="preliminares.js"></script><script src="datos_germinacion.js?v=4"></script><script src="datos_biomasa.js"></script><script src="donut-dashboard.js?v=1"></script><script src="carrusel-portada.js"></script><script src="presentacion.js?v=2"></script>
 </body>
 </html>
