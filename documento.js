@@ -7,16 +7,26 @@
   const abstract = root.querySelector(":scope > .paper-abstract");
   const chapters = [...root.querySelectorAll(":scope > details.capitulo-plan")];
   const quickActions = root.querySelector(":scope > nav.actions");
-  const footer = root.querySelector(":scope > .paper-footer");
   const header = root.querySelector(":scope > .paper-head");
   const shell = document.createElement("div");
   shell.className = "documento-shell";
   const tablist = document.createElement("nav");
   tablist.className = "documento-tabs";
   tablist.setAttribute("role", "tablist");
+  tablist.setAttribute("aria-orientation", "vertical");
   tablist.setAttribute("aria-label", "Secciones del documento científico");
+  const home = root.querySelector(":scope > .back");
+  if (home) {
+    home.classList.add("documento-home");
+    tablist.append(home);
+  }
   const panels = document.createElement("div");
   panels.className = "documento-panels";
+  const content = document.createElement("div");
+  content.className = "documento-content";
+  content.tabIndex = 0;
+  content.setAttribute("role", "region");
+  content.setAttribute("aria-label", "Contenido del documento");
   const definitions = [];
   const panelMap = new Map();
 
@@ -92,8 +102,8 @@
   glossaryPanel.append(glossList);
 
   if (quickActions && resultsPanel) resultsPanel.append(quickActions);
-  if (footer) shell.append(tablist, panels, footer);
-  else shell.append(tablist, panels);
+  content.append(panels);
+  shell.append(tablist, content);
   if (header) header.after(shell); else root.append(shell);
 
   function tableSection(panel, id, title, note, columns, rows) {
@@ -237,7 +247,7 @@
     items.forEach(({ label, tab, target }) => { const li = document.createElement("li"); const a = document.createElement("a"); a.href = `#${target || "desarrollo"}`; a.textContent = label; a.dataset.openTab = tab; if (target) a.dataset.scrollTarget = target; li.append(a); ul.append(li); });
     card.append(ul); return card;
   };
-  const indexIntro = document.createElement("p"); indexIntro.className = "doc-index-intro"; indexIntro.textContent = "Elegí una sección o abrí directamente una figura o tabla. Todas las pestañas del documento están disponibles en la barra superior."; indexPanel.append(indexIntro);
+  const indexIntro = document.createElement("p"); indexIntro.className = "doc-index-intro"; indexIntro.textContent = "Elegí una sección o abrí directamente una figura o tabla."; indexPanel.append(indexIntro);
   const groups = document.createElement("div"); groups.className = "doc-index-groups";
   groups.append(group("Índice general", tabLabels.map(x => ({ label: x.label, tab: x.id }))));
   groups.append(group("Índice de imágenes", imageFigures.map((figure, i) => {
@@ -251,6 +261,7 @@
 
   function activate(id, focus = false) {
     definitions.forEach(item => { const on = item.id === id; item.button.setAttribute("aria-selected", String(on)); item.button.tabIndex = on ? 0 : -1; item.panel.hidden = !on; });
+    content.scrollTop = 0;
     if (id === "resultados") curvasDocs?.ensure();
     if (focus) definitions.find(x => x.id === id)?.button.focus();
   }
@@ -265,7 +276,13 @@
     const link = event.target.closest("a[data-open-tab]"); if (!link) return;
     event.preventDefault(); activate(link.dataset.openTab);
     const target = link.dataset.scrollTarget && document.getElementById(link.dataset.scrollTarget);
-    requestAnimationFrame(() => { (target || panelMap.get(link.dataset.openTab))?.scrollIntoView({ behavior: "smooth", block: target ? "start" : "nearest" }); });
+    if (target) requestAnimationFrame(() => {
+      const top = content.scrollTop + target.getBoundingClientRect().top - content.getBoundingClientRect().top;
+      content.scrollTo({top: Math.max(0, top - 8), behavior: "smooth"});
+    });
   });
-  activate("indice");
+  activate("resumen");
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#desarrollo") activate("resumen");
+  });
 })();

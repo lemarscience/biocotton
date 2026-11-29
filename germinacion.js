@@ -14,7 +14,7 @@
   [12,"raiz","Día 12 · Raíz principal","cm","Longitud media de la raíz principal en la submuestra medida."]
  ];
  const fmt=new Intl.NumberFormat("es-AR",{maximumFractionDigits:2});
- const variable=$g("germVariable"),tratamiento=$g("germTratamiento"),estado=$g("germEstado"),rep=$g("germRep"),diaFoto=$g("germDia"),seccionGerm=$g("germinacion");
+ const variable=$g("germVariable"),tratamiento=$g("germTratamiento"),estado=$g("germEstado"),rep=$g("germRep"),seccionGerm=$g("germinacion");
  const tabNames={germResults:"Resultados",germMeans:"Medias",germTable:"Tabla",germBandejas:"Bandejas",germDesign:"Diseno",germMetodo:"Criterios"};
  const germTabs=Object.keys(tabNames);
  function activarTab(id){for(const panelId of germTabs){const activa=panelId===id,panel=$g(panelId),boton=$g("tabGerm"+tabNames[panelId]);panel.hidden=!activa;boton.setAttribute("aria-selected",String(activa));boton.tabIndex=activa?0:-1}}
@@ -63,11 +63,10 @@
   });
   const ly=H-40;piezas.push(`<rect x="${left}" y="${ly-13}" width="18" height="18" rx="3" fill="#718077" fill-opacity=".45"/><text x="${left+27}" y="${ly+1}" class="legendText">Envejecidas</text><rect x="${left+190}" y="${ly-13}" width="18" height="18" rx="3" fill="#718077"/><text x="${left+217}" y="${ly+1}" class="legendText">Sin envejecer</text><text x="${W-right}" y="${ly+1}" text-anchor="end" class="note">Barras: media · líneas: DE · n = 3</text></svg>`);
   const panel=$g("germChart");panel.innerHTML=piezas.join("");
-  panel.querySelectorAll(".chartBar").forEach(bar=>{const elegir=()=>{tratamiento.value=bar.dataset.tr;estado.value=bar.dataset.state;diaFoto.value=String(dia);fichas();activarTab("germBandejas");rep.focus({preventScroll:true})};bar.onclick=elegir;bar.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();elegir()}}});
+  panel.querySelectorAll(".chartBar").forEach(bar=>{const elegir=()=>{tratamiento.value=bar.dataset.tr;estado.value=bar.dataset.state;fichas();activarTab("germBandejas");rep.focus({preventScroll:true})};bar.onclick=elegir;bar.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();elegir()}}});
  }
  function graficar(){
   const [dia,metrica,,unidad,criterio]=variables[variable.value];
-  diaFoto.value=String(dia);
   $g("germCriterio").textContent=criterio;
   tableVariable.value = variable.value;
   $g("germTableCaption").textContent = variables[variable.value][2] + " (" + unidad + "). DE calculado entre bandejas.";
@@ -95,7 +94,7 @@
     const [nombre,color]=tratamientos[tr],boton=document.createElement("button");
     boton.type="button";boton.className="germ-resultado";
     boton.innerHTML='<span>'+nombre+'</span><strong>'+fmt.format(media)+' '+unidad+'</strong><i aria-hidden="true"><b style="width:'+media/max*100+'%;background:'+color+'"></b></i><small>DE '+fmt.format(de)+' '+(unidad==="%"?"pp":unidad)+' · '+n+' bandejas</small>';
-    boton.onclick=()=>{tratamiento.value=tr;estado.value=id;diaFoto.value=String(dia);fichas();activarTab("germBandejas");rep.focus({preventScroll:true})};
+    boton.onclick=()=>{tratamiento.value=tr;estado.value=id;fichas();activarTab("germBandejas");rep.focus({preventScroll:true})};
     panel.append(boton);
    }
    return panel;
@@ -146,7 +145,8 @@
  function ficha(dia,id){
   const d=GERMINACION[dia][id],panel=document.createElement("article");
   panel.className="germ-bandeja";
-  const h=document.createElement("h4");h.textContent=dia+" días";panel.append(h);
+  const header=document.createElement("div");header.className="germ-tray-heading";
+  const h=document.createElement("h4");h.textContent="Día "+dia;header.append(h);panel.append(header);
   if(!d){
    const p=document.createElement("p");p.textContent="Registro de bandeja no disponible.";
    panel.append(p);return panel;
@@ -166,15 +166,25 @@
   const dl=document.createElement("dl");dl.className="germ-valores";
   dl.innerHTML=lista.map(([nombre,valor])=>"<div><dt>"+nombre+"</dt><dd>"+valor+"</dd></div>").join("");
   panel.append(dl);
-  if(d.nota){const p=document.createElement("p");p.className="source";p.textContent=d.nota;panel.append(p)}
+  if(d.nota){
+   const button=document.createElement("button");
+   button.type="button";
+   button.textContent="Observaciones";
+   button.onclick=()=>{
+    $g("germNoteText").textContent=d.nota;
+    $g("germNoteTitle").textContent="Observaciones · Día "+dia;
+    $g("germPhotoNote").showModal();
+   };
+   header.append(button);
+  }
   return panel;
  }
  function fichas(){
   const id=[tratamiento.value,estado.value,rep.value].join("-");
-  $g("germFotos").replaceChildren(ficha(Number(diaFoto.value),id));
+  $g("germFotos").replaceChildren(ficha(5,id),ficha(12,id));
  }
- variable.onchange=()=>{graficar();fichas()};
- for(const control of [tratamiento,estado,rep,diaFoto])control.onchange=fichas;
+ variable.onchange=graficar;
+ for(const control of [tratamiento,estado,rep])control.onchange=fichas;
  const params=new URLSearchParams(location.search);
  function valorPermitido(control,nombre,predeterminado){
   const valor=params.get(nombre);

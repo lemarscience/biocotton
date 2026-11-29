@@ -743,3 +743,29 @@ table tbody tr:is(:hover,.active,:focus-within),
 #germinacion .germ-chart .chartBar rect { rx: 10px; }
 .presentacion .germ-table-wrap { margin-block: 8px; }
 .presentacion .germ-table-wrap :is(th,td) { font-size: clamp(.72rem, 1.2vw, .96rem); }
+
+.site-fullscreen-button {
+  border: 1px solid #b6d8cc;
+  border-radius: 8px;
+  padding: 5px 7px;
+  background: #f0f8f4;
+  color: #195344;
+  font: 650 .75rem/1.25 "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+.site-fullscreen-button:hover { background: #d6eee5; }
+#inicio .site-fullscreen-button { margin-top: -5px; }
+.fullscreen-status {
+  position: fixed;
+  z-index: 4000;
+  bottom: 55px;
+  left: 50%;
+  max-width: min(90vw, 400px);
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #195344;
+  color: #fff;
+  font-size: .8rem;
+  text-align: center;
+}

@@ -107,3 +107,104 @@ body:has(#germinacion.germ-full-window){overflow:hidden}
 #germinacion:fullscreen .germ-resultado small,#germinacion.germ-full-window .germ-resultado small{font-size:.62rem}
 #germinacion:fullscreen #germDesign,#germinacion.germ-full-window #germDesign,#germinacion:fullscreen #germMetodo,#germinacion.germ-full-window #germMetodo{overflow:auto}
 @media(max-width:700px){#germinacion:fullscreen #germGraficos,#germinacion.germ-full-window #germGraficos{grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto}}
+
+/* Comparación de las dos evaluaciones de la misma repetición. */
+#germinacion #germBandejas #germFotos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(5px, 1vw, 12px);
+  min-height: 0;
+}
+#germinacion #germBandejas #germFotos .germ-bandeja {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: clamp(4px, 1vw, 10px);
+}
+#germinacion #germBandejas .germ-tray-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+#germinacion #germBandejas .germ-tray-heading h4 { margin: 0; font-size: .9rem; }
+#germinacion #germBandejas .germ-tray-heading button {
+  padding: 2px 5px;
+  font-size: .68rem;
+  color: #195344;
+  background: #fff;
+  border: 1px solid #c8dfd5;
+  border-radius: 5px;
+  cursor: pointer;
+}
+#germinacion #germBandejas #germFotos .germ-bandeja > a {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+  border-radius: 8px;
+}
+#germinacion #germBandejas #germFotos .germ-bandeja img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: #fff;
+}
+#germinacion #germBandejas #germFotos .germ-valores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  flex: none;
+  gap: 3px;
+  margin: 0;
+}
+#germBandejas .germ-valores > div { min-width: 0; padding: 3px 4px; border-radius: 5px; background: #e6f1ec; }
+#germBandejas .germ-valores dt { font-size: .63rem; line-height: 1.15; }
+#germBandejas .germ-valores dd { margin: 2px 0 0; font-size: .77rem; line-height: 1.15; }
+#germPhotoNote { max-width: min(520px, 90vw); padding: 14px; border: 1px solid #a5c8b9; border-radius: 12px; }
+#germPhotoNote h4 { margin: 0; color: #195344; }
+#germPhotoNote::backdrop { background: #173b3377; }
+#germinacion .germ-title-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-self: flex-start;
+  max-width: 48%;
+}
+#germinacion .germ-title-actions a {
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid #b7d4c7;
+  border-radius: 6px;
+  background: #f6faf7;
+  color: #195344;
+  font-size: .75rem;
+  white-space: nowrap;
+}
+#germinacion .germ-title-actions a:hover { background: #e1f0e8; text-decoration: none; }
+#germinacion .germ-tabs > #germHome {
+  flex: none;
+  align-self: stretch;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: #ffffff1b;
+  color: #fff;
+  font-size: .78rem;
+  white-space: nowrap;
+}
+#germinacion .germ-tabs > #germHome:is(:hover, :focus-visible) {
+  background: #d6eee5;
+  color: #174c3e;
+}
+@media (max-width: 620px) {
+  #germinacion #germBandejas #germFotos .germ-valores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #germBandejas .germ-valores dt { font-size: .57rem; }
+  #germBandejas .germ-valores dd { font-size: .68rem; }
+  #germinacion #germBandejas .germ-tray-heading button { font-size: .59rem; }
+  #germBandejas .germ-filtros { gap: 4px; }
+  #germBandejas .germ-filtros label { font-size: .69rem; }
+  #germBandejas .germ-filtros select { padding: 2px; }
+}
