@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>BIOESTIMULANTES · Consultar datos</title>
+ <link rel="icon" href="favicon.svg" type="image/svg+xml">
+ <link rel="stylesheet" href="portal.css?v=2">
+ <link rel="stylesheet" href="marcas.css">
+ <link rel="stylesheet" href="modern-theme.css?v=10">
+ <link rel="stylesheet" href="pie-institucional.css?v=1">
+ <link rel="stylesheet" href="iconos-descarga.css?v=1">
+ <link rel="stylesheet" href="consultas.css?v=6">
+</head>
+<body>
+ <header class="encabezado-institucional">
+  <nav class="logos-tesis" aria-label="Sitios institucionales">
+   <a href="https://www.unne.edu.ar/" target="_blank" rel="noopener"><img src="logo-unne.svg" alt="Universidad Nacional del Nordeste"></a>
+   <span class="nombre-instituciones">Universidad Nacional del Nordeste / Facultad de Ciencias Agrarias</span>
+   <a href="https://www.agr.unne.edu.ar/" target="_blank" rel="noopener"><img src="logo-fca.svg" alt="Facultad de Ciencias Agrarias"></a>
+  </nav>
+ </header>
+ <main class="consulta-layout">
+  <aside class="consulta-sidebar">
+   <nav aria-label="Secciones del sitio">
+    <a href="index.html">← Inicio</a>
+    <a href="index.html#germinacion">Germinación</a>
+    <a href="visor.html">Crecimiento vegetativo</a>
+    <a href="index.html#desarrollo">Documento</a>
+   </nav>
+    <button class="consulta-help" type="button" id="consultaAyuda">Variables disponibles</button>
+    <button class="consulta-help" type="button" id="consultaAbrirBanco">Banco de preguntas <span id="consultaBancoCantidad"></span></button>
+  </aside>
+  <div class="consulta-content">
+   <section class="consulta-card">
+    <h1>Consultar datos</h1>
+    <form id="consultaForm">
+     <label for="consultaTexto">Tu consulta</label>
+     <textarea id="consultaTexto" rows="1" maxlength="300" required placeholder="Escribí una pregunta sobre los ensayos"></textarea>
+     <div class="consulta-actions">
+      <label>Ensayo <select id="consultaEnsayo"><option value="">Automático</option><option value="crecimiento">Crecimiento vegetativo</option><option value="germinacion">Germinación</option></select></label>
+      <button type="submit">Consultar</button>
+     </div>
+    </form>
+    <div id="consultaEjemplos" class="consulta-examples" aria-label="Consultas de ejemplo">
+     <button type="button" data-ensayo="crecimiento" data-pedido="¿Cuál es la planta más alta?">Planta más alta</button>
+     <button type="button" data-ensayo="crecimiento" data-pedido="Área foliar de 3G6, 2H1">Comparar 3G6 y 2H1</button>
+     <button type="button" data-ensayo="crecimiento" data-pedido="Analizame las 5 plantas con más área foliar">5 plantas con más área foliar</button>
+     <button type="button" data-ensayo="crecimiento" data-pedido="Compará el peso seco total en suelo rico, con media y desvío estándar">Peso seco por tratamiento</button>
+     <button type="button" data-ensayo="crecimiento" data-pedido="Graficá el área foliar contra la altura final y coloreá por tratamiento">Área foliar y altura</button>
+     <button type="button" data-ensayo="germinacion" data-pedido="Mostrame la emergencia a los 5 y 12 días, separada por condición de la semilla">Emergencia a los días 5 y 12</button>
+     <button type="button" data-ensayo="crecimiento" data-pedido="Mostrame la distribución del peso seco total por tratamiento en los dos suelos">Distribución</button>
+     <button type="button" data-ensayo="crecimiento" data-pedido="Duncan de volumen de raíces">Duncan</button>
+    </div>
+    <select id="consultaEjemploCompacto" aria-label="Consultas de ejemplo"><option value="">Ejemplos de consulta</option></select>
+    <p id="consultaEstado" role="status"></p>
+   </section>
+   <section class="consulta-card" id="consultaResultado" aria-labelledby="consultaTitulo" hidden>
+    <div class="consulta-result-heading">
+     <div><h2 id="consultaTitulo"></h2><p id="consultaFiltros"></p></div>
+     <div class="consulta-exports" aria-label="Exportar">
+      <button type="button" id="consultaDescarga" data-download-icon="png" title="Descargar gráfica PNG" aria-label="Descargar gráfica PNG"></button>
+      <button type="button" id="consultaCSV" title="Descargar la tabla en CSV">CSV ↓</button>
+      <button type="button" id="consultaEnlace">Copiar enlace</button>
+     </div>
+    </div>
+    <div id="consultaRespuesta" aria-live="polite" hidden></div>
+    <nav id="consultaSolapas" class="consulta-tabs" role="tablist" aria-label="Resultados de la consulta">
+     <button type="button" role="tab" id="consultaTabGrafica" aria-controls="consultaVistaGrafica" aria-selected="true">Gráfica</button>
+     <button type="button" role="tab" id="consultaTabDatos" aria-controls="consultaVistaDatos" aria-selected="false" tabindex="-1">Datos</button>
+     <button type="button" role="tab" id="consultaTabAnalisis" aria-controls="consultaVistaAnalisis" aria-selected="false" tabindex="-1">Análisis</button>
+    </nav>
+    <section id="consultaVistaGrafica" class="consulta-view consulta-chart-view" role="tabpanel" aria-labelledby="consultaTabGrafica">
+     <div id="consultaGrafica"></div>
+     <div class="consulta-selection"><p id="consultaPunto" class="consulta-point" aria-live="polite"></p><div id="consultaAccesosPunto"></div></div>
+    </section>
+    <section id="consultaVistaDatos" class="consulta-view consulta-table-view" role="tabpanel" aria-labelledby="consultaTabDatos" hidden>
+     <div class="consulta-table" id="consultaTabla"></div><div class="consulta-pagination" id="consultaPagDatos"></div>
+     <figure id="consultaVistaFrontal" class="consulta-ranking-scene" hidden>
+      <figcaption>
+       Vista frontal · De menor a mayor altura · Cero en el sustrato
+       <span id="consultaFrontalControles" hidden>
+        <button type="button" id="consultaFrontalAnterior" aria-label="Plantas anteriores">←</button>
+        <output id="consultaFrontalRango" aria-live="polite"></output>
+        <button type="button" id="consultaFrontalSiguiente" aria-label="Plantas siguientes">→</button>
+       </span>
+      </figcaption>
+      <iframe id="consultaEscenaRanking" title="Vista frontal de las plantas del ranking"></iframe>
+     </figure>
+    </section>
+    <section id="consultaVistaAnalisis" class="consulta-view consulta-table-view" role="tabpanel" aria-labelledby="consultaTabAnalisis" hidden>
+     <div class="consulta-analysis-menu">
+      <label>Tabla <select id="consultaModelo"><option value="anova">ANOVA</option><option value="duncan">Duncan</option></select></label>
+      <p id="consultaAlcance"></p>
+     </div>
+     <div class="consulta-table" id="consultaAnalisis"></div><div class="consulta-pagination" id="consultaPagAnalisis"></div>
+    </section>
+   </section>
+  </div>
+ </main>
+ <dialog id="consultaDialogo" aria-labelledby="consultaDialogoTitle">
+  <h2 id="consultaDialogoTitle">Variables disponibles</h2>
+  <div id="consultaVariables"></div>
+  <form method="dialog"><button>Cerrar</button></form>
+ </dialog>
+ <dialog id="consultaCompartir" aria-labelledby="consultaCompartirTitle">
+  <h2 id="consultaCompartirTitle">Enlace a la consulta</h2>
+  <input id="consultaEnlaceTexto" type="text" aria-label="Enlace a la consulta" readonly>
+  <form method="dialog"><button>Cerrar</button></form>
+ </dialog>
+ <dialog id="consultaBanco" aria-labelledby="consultaBancoTitle">
+  <h2 id="consultaBancoTitle">Banco de preguntas</h2>
+  <div class="consulta-bank-filters">
+   <label>Buscar <input id="consultaBuscar" type="search" placeholder="Ejemplo: bloque, área, ruido"></label>
+   <label>Categoría <select id="consultaCategoria"><option value="">Todas</option></select></label>
+   <label>Ensayo <select id="consultaFiltroEnsayo"><option value="">Ambos</option><option value="crecimiento">Crecimiento</option><option value="germinacion">Germinación</option></select></label>
+  </div>
+  <div id="consultaPreguntas"></div>
+  <div class="consulta-bank-actions">
+   <button type="button" id="consultaBancoAnterior">← Anterior</button>
+   <output id="consultaBancoTotal" aria-live="polite"></output>
+   <button type="button" id="consultaBancoSiguiente">Siguiente →</button>
+   <form method="dialog"><button>Cerrar</button></form>
+  </div>
+ </dialog>
+ <script src="escena.js"></script>
+ <script src="preliminares.js"></script>
+ <script src="datos_foliares.js"></script>
+ <script src="datos_biomasa.js"></script>
+ <script src="datos_germinacion.js?v=4"></script>
+ <script src="consultas-datos.js?v=5"></script>
+ <script src="consultas.js?v=7"></script>
+ <script src="consultas-preguntas.js?v=1"></script>
+ <script src="pie-institucional.js?v=1"></script>
+</body>
+</html>

@@ -754,6 +754,17 @@ table tbody tr:is(:hover,.active,:focus-within),
   cursor: pointer;
 }
 .site-fullscreen-button:hover { background: #d6eee5; }
+.consulta-nav-link {
+  flex: none;
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: #fff;
+  background: #ffffff15;
+  text-decoration: none;
+  white-space: nowrap;
+  font: 650 .75rem "Segoe UI", sans-serif;
+}
+.consulta-nav-link:is(:hover,:focus-visible) { color: #195344; background: #d6eee5; }
 .fullscreen-toggle {
   display: inline-grid;
   place-items: center;

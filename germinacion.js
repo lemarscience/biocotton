@@ -21,7 +21,7 @@
  for(const panelId of germTabs)$g("tabGerm"+tabNames[panelId]).onclick=()=>activarTab(panelId);
  seccionGerm.querySelector(".germ-tabs").onkeydown=e=>{const ids=germTabs.map(id=>"tabGerm"+tabNames[id]),i=ids.indexOf(e.target.id);if(i<0)return;const next={ArrowLeft:(i+ids.length-1)%ids.length,ArrowUp:(i+ids.length-1)%ids.length,ArrowRight:(i+1)%ids.length,ArrowDown:(i+1)%ids.length,Home:0,End:ids.length-1}[e.key];if(next===undefined)return;e.preventDefault();$g(ids[next]).click();$g(ids[next]).focus()};
  const fullscreenBtn=$g("germFullscreen");
- async function alternarPantallaGerm(){if(document.fullscreenElement===seccionGerm){await document.exitFullscreen()}else{try{await seccionGerm.requestFullscreen()}catch{seccionGerm.classList.toggle("germ-full-window",location.hash==="#germinacion")}}}
+ async function alternarPantallaGerm(){if(document.fullscreenElement===seccionGerm){await document.exitFullscreen()}else{try{await ampliarEnsayo(seccionGerm)}catch{seccionGerm.classList.toggle("germ-full-window",location.hash==="#germinacion")}}}
  fullscreenBtn.onclick=alternarPantallaGerm;
  $g("germHome").addEventListener("click",async e=>{e.preventDefault();if(document.fullscreenElement===seccionGerm)await document.exitFullscreen();seccionGerm.classList.remove("germ-full-window");location.hash="inicio"});
  document.addEventListener("fullscreenchange",()=>{const inmersiva=document.fullscreenElement===seccionGerm;seccionGerm.classList.toggle("germ-full-window",inmersiva||location.hash==="#germinacion");fullscreenBtn.setAttribute("aria-label", fullscreenBtn.title = inmersiva?"Salir de pantalla completa":"Pantalla completa");fullscreenBtn.setAttribute("aria-pressed",String(inmersiva))});

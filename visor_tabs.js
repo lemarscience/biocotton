@@ -6,6 +6,16 @@ const nav=document.createElement("nav");nav.className="growth-tabs";nav.setAttri
 const panes=[["growthScene","Mesada 3D",[mesada,aside]],["growthVariables","Variables",[variablesFrame]],["growthGraphs","Gráficas",[graphsFrame]],["growthLeaf","Área foliar",[leaf]]];
 layout.replaceChildren(nav);
 for(const [id,label,nodes] of panes){const b=document.createElement("button");b.type="button";b.id="tab-"+id;b.setAttribute("role","tab");b.setAttribute("aria-controls",id);b.setAttribute("aria-selected","false");b.tabIndex=-1;b.textContent=label;nav.append(b);const p=document.createElement("section");p.id=id;p.className="growth-pane";p.setAttribute("role","tabpanel");p.setAttribute("aria-labelledby",b.id);p.hidden=true;if(id==="growthScene")p.classList.add("growth-main-layout");if(id==="growthVariables"||id==="growthGraphs")p.classList.add("growth-variable-pane");nodes.filter(Boolean).forEach(n=>{n.hidden=false;p.append(n)});layout.append(p);b.onclick=()=>activate(id)}
+const consultaLink = document.createElement("a");
+consultaLink.className = "consulta-nav-link";
+consultaLink.href = "consultas.html?ensayo=crecimiento";
+consultaLink.textContent = "Consultar datos";
+nav.append(consultaLink);
+const returnLink=$("volverPresentacion");
+if(!returnLink.hidden){
+ returnLink.classList.add("growth-home");
+ home.after(returnLink);
+}
 function resizeVariables(){if(variablesFrame.contentWindow)variablesFrame.contentWindow.dispatchEvent(new Event("resize"))}
 function activate(id){for(const [key] of panes){const active=id===key,b=$("tab-"+key),p=$(key);b.setAttribute("aria-selected",String(active));b.tabIndex=active?0:-1;p.hidden=!active}if(id==="growthLeaf")leaf.hidden=false;if(id==="growthScene"&&typeof activateInfo==="function")activateInfo("estadisticas");if(id==="growthGraphs"&&!graphsFrame.src)graphsFrame.src="crecimiento_graficas.html?v=2";if(id==="growthVariables"){if(!variablesFrame.src||variablesFrame.src==="about:blank")variablesFrame.src="curva_tratamientos.html?embedded=1";else requestAnimationFrame(resizeVariables)}layout.dataset.active=id;requestAnimationFrame(()=>window.dispatchEvent(new Event("resize")))}
 variablesFrame.addEventListener("load",()=>{if(layout.dataset.active==="growthVariables")resizeVariables()});
@@ -19,6 +29,24 @@ const infoViews=[["estadisticas","Estadísticas",$("estadisticas")],["listaMacet
 function activateInfo(id){for(const [key,label,panel] of infoViews){const b=contextTabs.querySelector(`[data-info="${key}"]`),active=key===id;panel.hidden=!active;b.setAttribute("aria-selected",String(active));b.tabIndex=active?0:-1}}
 for(const [id,label,panel] of infoViews){panel.hidden=true;panel.setAttribute("role","tabpanel");const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.info=id;b.id="tab-"+id;b.setAttribute("role","tab");b.setAttribute("aria-controls",panel.id);b.setAttribute("aria-selected","false");b.tabIndex=-1;panel.setAttribute("aria-labelledby",b.id);contextTabs.append(b);b.onclick=()=>activateInfo(id)}
 contextTabs.onkeydown=e=>{const bs=[...contextTabs.querySelectorAll('[role="tab"]')],i=bs.indexOf(e.target);if(i<0)return;const n={ArrowLeft:(i+bs.length-1)%bs.length,ArrowRight:(i+1)%bs.length,Home:0,End:bs.length-1}[e.key];if(n===undefined)return;e.preventDefault();bs[n].click();bs[n].focus()};activateInfo("estadisticas");aside.hidden=true;$("toggleSelectionData").setAttribute("aria-expanded","false");
-const fs=$("ampliarMesada");async function toggleFullscreen(){if(document.fullscreenElement===layout){await document.exitFullscreen()}else{try{await layout.requestFullscreen()}catch{layout.classList.add("growth-window")}}}
-fs.onclick=toggleFullscreen;function sync(){const active=document.fullscreenElement===layout;layout.classList.add("growth-window");fs.setAttribute("aria-label", fs.title = active?"Salir de pantalla completa":"Pantalla completa");fs.setAttribute("aria-pressed",String(active))}document.addEventListener("fullscreenchange",sync);layout.classList.add("growth-window");activate(location.hash==="#area-foliar"?"growthLeaf":location.hash==="#variables"?"growthVariables":"growthScene");fs.setAttribute("aria-label", fs.title = "Pantalla completa");fs.setAttribute("aria-pressed","false");requestAnimationFrame(()=>window.dispatchEvent(new Event("resize")));
+const fs=$("ampliarMesada"), fullscreenRoot=document.documentElement;
+fs.onclick=async()=>{
+ try{
+  if(document.fullscreenElement===fullscreenRoot)await document.exitFullscreen();
+  else await ampliarEnsayo(fullscreenRoot);
+ }catch{
+  // La vista ya ocupa la ventana aunque el navegador rechace el modo nativo.
+ }
+};
+function sync(){
+ const active=document.fullscreenElement===fullscreenRoot;
+ fs.title=active?"Salir de pantalla completa":"Pantalla completa";
+ fs.setAttribute("aria-label",fs.title);
+ fs.setAttribute("aria-pressed",String(active));
+}
+document.addEventListener("fullscreenchange",sync);
+layout.classList.add("growth-window");
+activate(location.hash==="#area-foliar"?"growthLeaf":location.hash==="#variables"?"growthVariables":"growthScene");
+layout.removeAttribute("aria-busy");
+sync();
 })();

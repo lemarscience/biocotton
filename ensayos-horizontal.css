@@ -1,0 +1,79 @@
+.ensayo-girar {
+  width: min(340px, calc(100% - 32px));
+  padding: 24px 20px;
+  border: 1px solid #b7d4c7;
+  border-radius: 14px;
+  background: #f5faf7;
+  color: #195344;
+  text-align: center;
+  box-shadow: 0 12px 34px #112d2555;
+}
+.ensayo-girar::backdrop { background: #153a33db; }
+.ensayo-girar-icono {
+  display: block;
+  width: 45px;
+  height: 28px;
+  margin: 4px auto 16px;
+  border: 2px solid currentColor;
+  border-right-width: 6px;
+  border-radius: 6px;
+  transform: rotate(-18deg);
+}
+.ensayo-girar h2 { margin: 0; font: 700 1.25rem/1.2 "Segoe UI", sans-serif; }
+.ensayo-girar p { margin: 10px 0 16px; }
+.ensayo-girar button {
+  padding: 8px 12px;
+  border: 1px solid #a9cbbc;
+  border-radius: 7px;
+  background: #fff;
+  color: #195344;
+  cursor: pointer;
+  font: inherit;
+}
+.ensayo-girar .ensayo-girar-ampliar { background: #195344; color: #fff; }
+
+@media (any-pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  #germinacion:is(:fullscreen, .germ-full-window),
+  body.growth-page:not(.ranking-frontal) #growthLayout.growth-window {
+    grid-template-columns: clamp(104px, 16vw, 140px) minmax(0, 1fr);
+    gap: 4px;
+  }
+  #germinacion:is(:fullscreen, .germ-full-window) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  body.growth-page:not(.ranking-frontal) #growthLayout.growth-window {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #germinacion .germ-titlebar { grid-column: 1 / -1; }
+  #germinacion .germ-titlebar .intro { display: none; }
+  #germinacion:is(:fullscreen, .germ-full-window) .germ-navigation,
+  #germinacion:is(:fullscreen, .germ-full-window) .germ-tabs,
+  #growthLayout.growth-window > .growth-tabs {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #germinacion:is(:fullscreen, .germ-full-window) #germFullscreen { align-self: flex-end; }
+  #germinacion:is(:fullscreen, .germ-full-window) .germ-tabs button,
+  #growthLayout.growth-window > .growth-tabs button {
+    flex: none;
+    padding: 4px 6px;
+    text-align: left;
+  }
+  #growthLayout.growth-window .growth-home { border-right: 0; }
+  #germinacion:is(:fullscreen, .germ-full-window) > .germ-panel { padding: 5px 8px; }
+  #germinacion:is(:fullscreen, .germ-full-window) #germBandejas #germFotos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #growthLayout.growth-window .mesada .orientation-strip {
+    height: 36px;
+    min-height: 36px;
+    max-height: 36px;
+  }
+  #growthLayout.growth-window .mesada #compass {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    flex-basis: 34px;
+  }
+}

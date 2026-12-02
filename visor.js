@@ -37,10 +37,20 @@ window.algodonCalibracionesActivas=corrections;
 const copy=p=>JSON.parse(JSON.stringify(p));
 function points(d){return corrections[d.id]||d.p}
 const filters={treatment:"tratamiento",soil:"sueloTipo",row:"fila",column:"col"};
+const sceneParams=new URLSearchParams(location.search);
+const plantsById=new Map(PLANTAS.map(plant=>[plant.id,plant]));
+const rankingIds=[...new Set((sceneParams.get("ranking")||"").split(",").map(id=>id.toUpperCase()))].slice(0,12);
+const rankingPlants=rankingIds.map(id=>plantsById.get(id)).filter(Boolean);
+const rankingView=rankingPlants.length>0;
+if(rankingView){
+ document.body.classList.add("ranking-frontal");
+ az=0;el=0;perspective=false;
+}
 const finalById=new Map(PLANTAS.map(d=>[d.id,d.altura]));
 const photoMode=()=>$("measurement").value==="foto";
 const blockColors={"1":"#b93840","2":"#2368aa","3":"#24764e"};
 function dataset(){
+ if(rankingView)return rankingPlants;
  if(photoMode())return PLANTAS.filter(d=>!$("block").value || d.id[0]===$("block").value);
  const stage=Number($("measurement").value);
  return REGISTROS.filter(d=>!$("block").value||d.block===$("block").value).map(d=>({
@@ -59,8 +69,10 @@ function filterOptions(){
   control.value=Array.from(control.options).some(o=>o.value===old)?old:"";
  }
 }
-const requested=new URLSearchParams(location.search).get("bloque");
-$("block").value=["1","2","3"].includes(requested)?requested:"";
+const requested=sceneParams.get("bloque");
+const requestedPlant=sceneParams.get("planta")?.toUpperCase();
+const linkedPlant=PLANTAS.find(plant=>plant.id===requestedPlant);
+$("block").value=linkedPlant?linkedPlant.id[0]:["1","2","3"].includes(requested)?requested:"";
 $("measurement").value="foto";filterOptions();
 for(const d of PLANTAS)option($("rid"),d.id,d.id);
 function fillPlants(){
@@ -71,6 +83,7 @@ function fillPlants(){
  $("plant").value=candidates.some(d=>d.id===previous)?previous:"";
 }
 fillPlants();
+if(linkedPlant) $("plant").value=linkedPlant.id;
 for(const [name,color] of Object.entries(palette)){
   const item=document.createElement("span");item.innerHTML='<i class="dot" style="background:'+color+'"></i>'+name;$("legend").append(item);
 }
@@ -124,12 +137,11 @@ function refresh(){
   $("heightColumn").textContent=measureName;
   $("finalColumn").hidden=photoMode();
   const photographic=photoMode(),block=$("block").value;
-  $("headingBlock").textContent=block||"1–3";
   document.querySelector(".analysis").hidden=!photographic || !!block || !!$("row").value || !!$("column").value || !!$("treatment").value;
   $("inference").innerHTML=["Pobre","Rico"].filter(s=>!$("soil").value||$("soil").value===s).map(s=>ANALISIS_POR_SUELO[s]).join("");
   $("openReview").hidden=!photographic;
   $("positions").hidden=false;
-  $("sceneNote").textContent="Fotografías editadas de las macetas · altura final preliminar. Revisá los puntos de sustrato, nudo y apoyo para confirmar la escala.";
+  $("sceneNote").textContent="Cero en la línea calibrada del sustrato de la maceta que indica la regla. El nivel de sustrato puede variar entre macetas.";
   {
    const byId=new Map(group.map(d=>[d.id,d]));
    const blocks=block?[block]:["3","2","1"];
@@ -230,14 +242,22 @@ function size(c,g){
 function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;draw()})}}
 function line(p,q,color,width=1){ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
 const normalized=new Map(), pixelsPerCm=4;
+function verticalCalibration(d,p){
+ const m=d.maceta,foot=p.apoyo[1],cut=m.union_y,soil=p.suelo[1],node=p.nudo[1];
+ const sy=m.alto_cm/(foot-m.borde_y);
+ if(!(sy>0 && node<cut && node<soil && soil<foot))return null;
+ const shoot=soil<cut?(d.altura/(soil-node)):(d.altura-(soil-cut)*sy)/(cut-node);
+ if(!(shoot>0 && Number.isFinite(shoot)))return null;
+ return {sy,shoot,substrate:soil<cut?(foot-cut)*sy+(cut-soil)*shoot:(foot-soil)*sy};
+}
 function calibratedPhoto(d,pointOverride){
  const raw=photos.get(d.id),p=pointOverride||points(d),cached=pointOverride?null:normalized.get(d.id);
  if(!raw)return null;
  if(cached && cached.points===p)return cached;
  const m=d.maceta,[l,t,r,b]=d.caja,foot=p.apoyo[1],cut=m.union_y;
- const sy=m.alto_cm/(foot-m.borde_y),sx=m.ancho_cm/m.ancho_px;
- const shoot=(d.altura-(p.suelo[1]-cut)*sy)/(cut-p.nudo[1]);
- if(!(shoot>0 && sy>0))return null;
+ const vertical=verticalCalibration(d,p);
+ if(!vertical)return null;
+ const {sy,shoot}=vertical,sx=m.ancho_cm/m.ancho_px;
  const jointX=(m.union_x-m.centro_x)*sx,jointY=(cut-foot)*sy,k=pixelsPerCm;
  const layers=[
   [cut-t,b-cut,(l-m.centro_x)*sx,jointY,(r-l)*sx,(b-cut)*sy],
@@ -297,7 +317,7 @@ function draw(){
  for(const arrow of document.querySelectorAll("#greenhouseSigns i")){
   arrow.style.transform="rotate("+(az+Number(arrow.dataset.angle))+"deg)";
  }
- if(window.innerWidth<=700 && !canvas.closest(".ampliada")){
+ if(!rankingView && window.innerWidth<=700 && !canvas.closest(".ampliada")){
   const arriba=canvas.getBoundingClientRect().top+window.scrollY;
   const alto=Math.max(135,Math.min(360,Math.floor(window.innerHeight-arriba-6)));
   canvas.style.setProperty("--alto-vista-inicial",alto+"px");
@@ -307,8 +327,8 @@ function draw(){
  posicionesClic=[];
  if(!w||!h||!active.length)return;
  const chosen=new Set(active.map(d=>d.id));
- const ds=PLANTAS.filter(d=>chosen.has(d.id));
- const positions=active.map(d=>({x:(3-Number(d.id[0]))*550+(d.col-1)*55,y:(7-rows.indexOf(d.fila))*55}));
+ const ds=rankingView ? active.map((d,i)=>({...d,x:i*50,y:0})) : PLANTAS.filter(d=>chosen.has(d.id));
+ const positions=rankingView ? ds : active.map(d=>({x:(3-Number(d.id[0]))*550+(d.col-1)*55,y:(7-rows.indexOf(d.fila))*55}));
  const a=az*Math.PI/180,e=el*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(e),se=Math.sin(e);
  const view=(x,y,z)=>[x*ca+y*sa,(x*sa-y*ca)*se-z*ce];
  const minX=Math.min(...positions.map(d=>d.x))-30,maxX=Math.max(...positions.map(d=>d.x))+30;
@@ -328,7 +348,16 @@ function draw(){
  ctx.save();ctx.beginPath();ctx.rect(scaleGutter,0,w-scaleGutter,h);ctx.clip();
  const project=(x,y,z=0)=>{let [u,v]=optical(x,y,z);return [(w+scaleGutter)/2+(u-(lo+hi)/2)*scale,h/2+(v-(top+bottom)/2)*scale]};
  function tag(s,x,y,color="#36534a"){ctx.fillStyle=color;ctx.font="12px Segoe UI, sans-serif";ctx.textAlign="center";ctx.fillText(s,x,y)}
- const blocks=[...new Set(active.map(d=>d.id[0]))];
+ const origins=scaleGutter?ds.flatMap(d=>{
+  const vertical=verticalCalibration(d,points(d));
+  return vertical?[{plant:d,z:vertical.substrate}]:[];
+ }):[];
+ const reference=origins.reduce((left,item)=>{
+  if(!left)return item;
+  const screenX=origin=>project(origin.plant.x,origin.plant.y,origin.z)[0];
+  return screenX(item)<screenX(left)?item:left;
+ },null);
+ const blocks=rankingView?[]:[...new Set(active.map(d=>d.id[0]))];
  const backdrop=ctx.createLinearGradient(0,0,0,h);
  backdrop.addColorStop(0,"#e5e9e7");backdrop.addColorStop(.55,"#f8f9f6");backdrop.addColorStop(1,"#e6e8e3");
  ctx.fillStyle=backdrop;ctx.fillRect(0,0,w,h);
@@ -407,11 +436,28 @@ function draw(){
 
  }
 
- dibujarEtiquetasMacetas(ds,project,scaleGutter,w,h,el>=83);
+ if(rankingView){
+  for(const d of ds){
+   const [x,y]=project(d.x,d.y);
+   tag(d.id,x,Math.min(h-14,y+11),d.color);
+   if((w-scaleGutter)/ds.length>=49)tag(cnum(d.altura)+" cm",x,Math.min(h-3,y+23));
+  }
+ }else dibujarEtiquetasMacetas(ds,project,scaleGutter,w,h,el>=83);
+ if(reference){
+  const markOrigins=ds.length<=12?origins:[reference];
+  for(const origin of markOrigins){
+   const {plant,z}=origin;
+   if(!photos.has(plant.id))continue;
+   const center=project(plant.x,plant.y,z);
+   const edge=[center[0]+plant.maceta.ancho_cm/2*scale*factor(plant.x,plant.y,z),center[1]];
+   line(edge,[edge[0]+7,edge[1]],"#287b65",2);
+  }
+ }
  ctx.restore();
- if(scaleGutter){
-  const medidas=[0,20,40,60,80,100,120].map(z=>[z,project(midX,midY,z)[1]]);
-  dibujarEscalaAltura(medidas,h,scaleGutter);
+ if(reference){
+  const {plant,z}=reference;
+  const medidas=[0,20,40,60,80,100,120].map(cm=>[cm,project(plant.x,plant.y,z+cm)[1]]);
+  dibujarEscalaAltura(medidas,h,scaleGutter,plant.id);
  }
 
 }
@@ -428,16 +474,17 @@ function actualizarRotulosBloque(active){
   return badge;
  }));
 }
-function dibujarEscalaAltura(medidas,h,gutter){
+function dibujarEscalaAltura(medidas,h,gutter,referenceId){
  ctx.fillStyle="#f5f8f5";ctx.fillRect(0,0,gutter,h);
  line([gutter-1,0],[gutter-1,h],"#b8c9bd");
  ctx.font="600 11px Segoe UI, sans-serif";ctx.textAlign="center";ctx.fillStyle="#234c3d";ctx.fillText("Z · cm",21,15);
+ ctx.font="10px Segoe UI, sans-serif";ctx.fillText(referenceId,21,27);
  const eje=34,limite=y=>Math.max(22,Math.min(h-7,y));
  line([eje,limite(medidas[0][1])],[eje,limite(medidas.at(-1)[1])],"#527464");
  let ultimo=Infinity;
  for(const [cm,y] of medidas){
-  if(y<25||y>h-6||ultimo-y<13)continue;
-  line([eje-4,y],[eje+3,y],"#527464");
+  if(y<34||y>h-6||ultimo-y<13)continue;
+  line([eje-4,y],[eje+3,y],cm===0?"#287b65":"#527464",cm===0?2:1);
   ctx.fillStyle="#234c3d";ctx.textAlign="right";ctx.fillText(cm,eje-7,y+4);ultimo=y;
  }
 }
@@ -475,12 +522,13 @@ window.addEventListener("algodon-calibracion-actualizada",()=>{
  schedule();
 });
 let index=0;
-function loadNext(){if(index>=PLANTAS.length)return;const d=PLANTAS[index++],im=new Image();
+const photoQueue=rankingView?rankingPlants:PLANTAS;
+function loadNext(){if(index>=photoQueue.length)return;const d=photoQueue[index++],im=new Image();
  im.onload=()=>{const pic=document.createElement("canvas");pic.width=Math.ceil(im.naturalWidth/2);pic.height=Math.ceil(im.naturalHeight/2);pic.getContext("2d").drawImage(im,0,0,pic.width,pic.height);photos.set(d.id,pic);
 loaded++;progress();schedule();if(current?.id===d.id&&$("dialog").open)drawCalibrationPreview();loadNext()};
  im.onerror=()=>{failed++;progress();loadNext()};fotoEn(im,d.id,"escena");
 }
-function progress(){$("state").textContent=loaded+" / "+PLANTAS.length+" fotografías cargadas"+(failed?" · "+failed+" errores de lectura":"")}
+function progress(){$("state").textContent=loaded+" / "+photoQueue.length+" fotografías cargadas"+(failed?" · "+failed+" errores de lectura":"")}
 for(let i=0;i<4;i++)loadNext();
 let current,raw,draft,detail=false,transform,focusPoint;
 function reviewMessage(s){$("reviewMsg").textContent=s}

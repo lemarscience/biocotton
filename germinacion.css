@@ -7,7 +7,7 @@
 .germ-tabs button{flex:1 0 auto;padding:8px 14px;border:1px solid transparent;border-radius:6px;background:transparent;color:#24483a;font:600 .9rem "Segoe UI",Arial,sans-serif;cursor:pointer}
 .germ-tabs button:hover,.germ-tabs button:focus-visible{border-color:#9cb19d;outline:2px solid #9cb19d;outline-offset:1px}
 .germ-tabs button[aria-selected="true"]{background:#235342;color:#fff;border-color:#235342}
-.germ-tabs+.germ-panel{margin-top:0;border-top-left-radius:0;border-top-right-radius:0;scroll-margin-top:12px}
+.germ-navigation+.germ-panel{margin-top:0;border-top-left-radius:0;border-top-right-radius:0;scroll-margin-top:12px}
 .germ-panel h3{margin:0;color:#204a3a;font:400 clamp(22px,2.6vw,32px) Georgia,serif}
 .germ-barra,.germ-filtros{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
 .germ-barra{justify-content:space-between}
@@ -53,6 +53,17 @@
 @media(max-width:650px){.germ-barra{align-items:stretch}.germ-chart-actions{justify-content:flex-start}.germ-chart-actions output{text-align:left}.germ-titlebar{padding:16px}}
 /* Vista de germinación en pantalla completa: cada solapa ocupa el área útil. */
 .germ-titlebar{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.germ-titlebar .germ-title{flex:1 1 125px;min-width:0}
+.germ-titlebar .logos-tesis{margin:0;gap:clamp(6px,1.5vw,20px)}
+.germ-titlebar .logos-tesis img{height:clamp(23px,4.8dvh,38px)}
+.germ-navigation{display:flex;align-items:center;gap:6px;min-width:0;min-height:0}
+.germ-navigation .germ-tabs{flex:1;min-width:0}
+.germ-navigation #germFullscreen{flex:none;border:1px solid #b7d4c7;border-radius:7px;background:#fff;color:#195344;cursor:pointer}
+.germ-navigation #germFullscreen:is(:hover,:focus-visible){background:#d6eee5}
+@media (min-width: 1060px) {
+  #germinacion:is(:fullscreen,.germ-full-window) .germ-navigation{flex-direction:column;align-items:stretch}
+  #germinacion:is(:fullscreen,.germ-full-window) #germFullscreen{align-self:flex-end}
+}
 .germ-title-actions{display:flex;flex:none;align-items:center;gap:8px}
 .germ-titlebar button{padding:8px 12px;border:1px solid #bed0bf;border-radius:6px;background:#f6faf4;color:#204a3a;font-weight:650}
 .germ-home{display:inline-block;margin:0 0 5px;color:#e2ece3;font-weight:600;text-decoration:none}
@@ -173,6 +184,10 @@ body:has(#germinacion.germ-full-window){overflow:hidden}
   align-self: flex-start;
   max-width: 48%;
 }
+@media (max-width: 500px) {
+  #germinacion .germ-titlebar { gap: 6px; }
+  #germinacion .germ-title-actions { align-self: center; flex: 0 1 auto; justify-content: center; }
+}
 #germinacion .germ-title-actions a {
   margin: 0;
   padding: 4px 8px;
@@ -184,6 +199,7 @@ body:has(#germinacion.germ-full-window){overflow:hidden}
   white-space: nowrap;
 }
 #germinacion .germ-title-actions a:hover { background: #e1f0e8; text-decoration: none; }
+#germinacion .germ-title-actions:not(:has(a:not([hidden]))) { display: none; }
 #germinacion .germ-tabs > #germHome {
   flex: none;
   align-self: stretch;
