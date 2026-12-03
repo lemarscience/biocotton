@@ -1,0 +1,9 @@
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, a[href], input:is([type="button"], [type="submit"], [type="reset"], [type="image"]), [role="button"], [role="tab"]):not(:disabled, [aria-disabled="true"]):active {
+    scale: .975;
+  }
+  svg :is([role="button"], [role="tab"]) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}

@@ -14,9 +14,42 @@
 .doc-curvas-chart .height-soil,.doc-curvas-chart .means-soil{margin:8px 0;overflow:hidden;border:1px solid #dce5dc;border-radius:7px;background:#fff}
 .doc-curvas-chart .height-soil>h4{margin:0;padding:8px 12px;background:#e9f0e7;color:#245342;font-size:1rem;text-transform:capitalize}
 .doc-curvas-chart .height-treatment{padding:8px 10px;border-top:1px solid #e5ebe4}
-.doc-curvas-chart .height-treatment header,.doc-curvas-chart .means-soil>header{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 6px;color:#52665a;font-size:.75rem}
-.doc-curvas-chart .height-treatment header strong{color:var(--treatment);font-size:.85rem}
-.doc-curvas-chart .height-treatment header button{margin-left:auto}
+.doc-curvas-chart :is(.height-treatment, .means-soil) > header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin: 0 0 6px;
+  padding: 8px 10px;
+  border: 1px solid #d3e1d8;
+  border-radius: 7px;
+  background: #eef5ef;
+  color: #243d31;
+  font-size: .82rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.doc-curvas-chart .height-treatment > header strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #19392c;
+  font-size: .9rem;
+}
+.doc-curvas-chart .height-treatment > header strong::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--treatment);
+}
+.doc-curvas-chart .height-treatment > header .representative {
+  color: #19392c !important; /* El gráfico asigna el color de tratamiento en línea. */
+  font-weight: 650;
+}
+.doc-curvas-chart .means-soil > header h4 { margin: 0; color: #19392c; }
+.doc-curvas-chart :is(.height-treatment, .means-soil) > header button { margin-left: auto; }
 .doc-curvas-chart .height-scroll,.doc-curvas-chart .mean-chart-wrap{overflow-x:auto;border-radius:5px;background:linear-gradient(#fff,#f9fbf8)}
 .doc-curvas-chart .height-profile,.doc-curvas-chart .means-profile{display:block;width:100%;height:auto;min-width:900px;font:12px "Segoe UI",Arial,sans-serif}
 .doc-curvas-chart .height-grid{stroke:#dce5de;stroke-width:1}
@@ -30,4 +63,27 @@
 .doc-curvas-chart .height-plant:hover,.doc-curvas-chart .height-plant:focus{filter:drop-shadow(0 0 2px #284d3a);outline:none}
 .doc-curvas-chart .height-trend,.doc-curvas-chart .mean-trend{filter:drop-shadow(0 1px 1px #fff)}
 .doc-curvas-status{margin:8px 0 0;padding:8px 10px;border-radius:6px;background:#eef3eb;color:#355343;font-size:.8rem}
+
+#doc-curvas-chart :is(.height-scroll, .mean-chart-wrap) {
+  background: #fff;
+  border: 1px solid #d5e2da;
+}
+:is(#doc-curvas-chart, .sitio-ampliacion-documento) :is(.height-profile, .means-profile) {
+  background: #fff;
+  font: 600 13px "Segoe UI", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+:is(#doc-curvas-chart, .sitio-ampliacion-documento) :is(.height-profile, .means-profile) text {
+  fill: #182b23;
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+:is(#doc-curvas-chart, .sitio-ampliacion-documento) :is(.plant-name, .plant-index) {
+  font-size: 11px;
+  font-weight: 700;
+}
+:is(#doc-curvas-chart, .sitio-ampliacion-documento) .height-grid { stroke: #dce5df; stroke-width: 1; }
+:is(#doc-curvas-chart, .sitio-ampliacion-documento) .height-axis { stroke: #557066; stroke-width: 1.3; fill: none; }
 @media(max-width:600px){.documento-curvas-fotograficas{padding:10px}.doc-curvas-controls{display:grid;grid-template-columns:1fr 1fr;padding:8px}.doc-curvas-controls label:first-child{grid-column:1/-1}.doc-curvas-controls select{min-width:0;width:100%}.doc-curvas-chart{padding:5px}.doc-curvas-chart .height-treatment{padding:7px 5px}.doc-curvas-chart .height-treatment header{gap:4px 7px}.doc-curvas-chart .height-treatment header span.extremes,.doc-curvas-chart .height-treatment header .representative{display:none}}

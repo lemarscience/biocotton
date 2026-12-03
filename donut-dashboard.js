@@ -26,6 +26,7 @@
     base.setAttribute("fill", "none"); base.setAttribute("stroke", "#e8eeea"); base.setAttribute("stroke-width", "12");
     svg.append(base);
     const arc = document.createElementNS(ns, "circle");
+    arc.classList.add("donut-progress");
     arc.setAttribute("cx", "60"); arc.setAttribute("cy", "60"); arc.setAttribute("r", "43");
     arc.setAttribute("fill", "none"); arc.setAttribute("stroke", color); arc.setAttribute("stroke-width", "12");
     arc.setAttribute("stroke-linecap", "round"); arc.setAttribute("pathLength", "100");
@@ -88,21 +89,42 @@
 
   function renderGermination(container) {
     if (!container || typeof GERMINACION === "undefined" || !GERMINACION["12"]) return;
+    const inDocument = Boolean(container.closest(".doc-germ-donut-figure"));
     container.replaceChildren(); container.classList.add("donut-dashboard", "donut-germination");
     const records = GERMINACION["12"];
     for (const [, treatmentName, color, treatmentKey] of treatments) {
       const row = document.createElement("section"); row.className = "donut-germ-group";
+      row.style.setProperty("--donut-color", color);
       const heading = document.createElement("h5"); heading.textContent = treatmentName; heading.style.setProperty("--donut-color", color); row.append(heading);
       const grid = document.createElement("div"); grid.className = "donut-grid donut-grid-two";
       for (const [state, label] of [["env", "Envejecidas"], ["sin", "Sin envejecer"]]) {
         const values = [1, 2, 3].map(rep => records[`${treatmentKey}-${state}-${rep}`]?.normalidad).filter(Number.isFinite);
         if (!values.length) continue;
         const mean = values.reduce((a, b) => a + b, 0) / values.length;
-        grid.append(card(label, "Plántulas de aspecto normal · n = 3", ring(mean, color, `${treatmentName}, ${label}`, "normales"), color));
+        const sample = inDocument ? `n = ${values.length}` : `Plántulas de aspecto normal · n = ${values.length}`;
+        grid.append(card(label, sample, ring(mean, color, `${treatmentName}, ${label}`, "normales"), color));
       }
       row.append(grid); container.append(row);
     }
     const note = document.createElement("p"); note.className = "donut-note"; note.textContent = "Día 12 · porcentaje de aspecto normal sobre las semillas sembradas; el anillo restante reúne plántulas dudosas y semillas sin emergencia."; container.append(note);
+    if (inDocument) animateGerminationRings(container);
+  }
+
+  function animateGerminationRings(container) {
+    if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        observer.unobserve(target);
+        target.querySelectorAll(".donut-progress").forEach((arc, index) => {
+          arc.animate?.([
+            { strokeDasharray: "0 100" },
+            { strokeDasharray: arc.getAttribute("stroke-dasharray") }
+          ], { duration: 680, delay: index * 100, easing: "cubic-bezier(.22,.72,.25,1)", fill: "backwards" });
+        });
+      }
+    }, { threshold: 0.25 });
+    container.querySelectorAll(".donut-germ-group").forEach(group => observer.observe(group));
   }
 
   window.renderBiomassDonuts = renderBiomass;

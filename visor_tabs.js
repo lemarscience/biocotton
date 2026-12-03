@@ -29,24 +29,7 @@ const infoViews=[["estadisticas","Estadísticas",$("estadisticas")],["listaMacet
 function activateInfo(id){for(const [key,label,panel] of infoViews){const b=contextTabs.querySelector(`[data-info="${key}"]`),active=key===id;panel.hidden=!active;b.setAttribute("aria-selected",String(active));b.tabIndex=active?0:-1}}
 for(const [id,label,panel] of infoViews){panel.hidden=true;panel.setAttribute("role","tabpanel");const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.info=id;b.id="tab-"+id;b.setAttribute("role","tab");b.setAttribute("aria-controls",panel.id);b.setAttribute("aria-selected","false");b.tabIndex=-1;panel.setAttribute("aria-labelledby",b.id);contextTabs.append(b);b.onclick=()=>activateInfo(id)}
 contextTabs.onkeydown=e=>{const bs=[...contextTabs.querySelectorAll('[role="tab"]')],i=bs.indexOf(e.target);if(i<0)return;const n={ArrowLeft:(i+bs.length-1)%bs.length,ArrowRight:(i+1)%bs.length,Home:0,End:bs.length-1}[e.key];if(n===undefined)return;e.preventDefault();bs[n].click();bs[n].focus()};activateInfo("estadisticas");aside.hidden=true;$("toggleSelectionData").setAttribute("aria-expanded","false");
-const fs=$("ampliarMesada"), fullscreenRoot=document.documentElement;
-fs.onclick=async()=>{
- try{
-  if(document.fullscreenElement===fullscreenRoot)await document.exitFullscreen();
-  else await ampliarEnsayo(fullscreenRoot);
- }catch{
-  // La vista ya ocupa la ventana aunque el navegador rechace el modo nativo.
- }
-};
-function sync(){
- const active=document.fullscreenElement===fullscreenRoot;
- fs.title=active?"Salir de pantalla completa":"Pantalla completa";
- fs.setAttribute("aria-label",fs.title);
- fs.setAttribute("aria-pressed",String(active));
-}
-document.addEventListener("fullscreenchange",sync);
 layout.classList.add("growth-window");
 activate(location.hash==="#area-foliar"?"growthLeaf":location.hash==="#variables"?"growthVariables":"growthScene");
 layout.removeAttribute("aria-busy");
-sync();
 })();

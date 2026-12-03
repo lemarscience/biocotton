@@ -101,8 +101,10 @@ for(const enlace of document.querySelectorAll('article[id] a[href^="visor.html"]
  enlace.href=destinoEnsayo(enlace.getAttribute("href"),enlace.closest("article").id);
 }
 function mostrarFilmina(indice,guardar=true){
+ const anteriorPagina=pagina;
  pagina=Math.max(0,Math.min(filminas.length-1,indice));
  const activa=filminas[pagina];
+ if(pagina!==anteriorPagina)activa.dataset.direccion=pagina<anteriorPagina?"atrás":"adelante";
  filminas.forEach((filmina,i)=>filmina.hidden=i!==pagina);
  anterior.disabled=pagina===0;
  siguiente.disabled=pagina===filminas.length-1;
@@ -117,6 +119,7 @@ function mostrarFilmina(indice,guardar=true){
  ajustarCarrusel();
  document.getElementById("filminas").scrollTop=0;
  window.scrollTo(0,0);
+ if(guardar&&pagina!==anteriorPagina)document.dispatchEvent(new Event("tesis:filmina"));
 }
 function leerFilmina(){
  if(!habilitada)return;

@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   // The embedded graphs use the same footer as the main viewer.
-  if (window.parent !== window) return;
+  if (window.parent !== window && window.name !== "seccion-del-sitio") return;
 
   const credit = document.createElement("footer");
   credit.className = "site-credit";

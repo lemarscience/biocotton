@@ -1,0 +1,95 @@
+@media (prefers-reduced-motion: no-preference) {
+  body:has(#inicio:not([hidden])) > .encabezado-institucional {
+    animation: desplegar-barra-verde 420ms cubic-bezier(.22, .72, .25, 1) backwards;
+  }
+
+  #inicio:not([hidden]) > .copy > h1 {
+    animation: portar-titulo-izquierda 850ms cubic-bezier(.18, .7, .22, 1) 200ms backwards;
+  }
+
+  #inicio:not([hidden]) .portada-letra {
+    animation: revelar-letra 200ms ease-out var(--retraso-letra) backwards;
+  }
+
+  #inicio:not([hidden]) .copy > :is(.eyebrow, dl) {
+    animation: entrada-portada 480ms ease-out 550ms backwards;
+  }
+
+  #inicio:not([hidden]) > .cover-rail {
+    animation: entrada-portada 540ms ease-out 700ms backwards;
+  }
+
+  #inicio:not([hidden]) > .carrusel-portada {
+    animation: portada-foto-derecha 920ms cubic-bezier(.18, .7, .22, 1) 330ms backwards;
+  }
+
+  #presentacion #apertura:not([hidden]) > .copy {
+    animation: entrada-portada 520ms ease-out backwards;
+  }
+
+  #presentacion #apertura:not([hidden]) > .cover-rail {
+    animation: entrada-portada 500ms ease-out 90ms backwards;
+  }
+
+  #presentacion #apertura:not([hidden]) > .carrusel-portada {
+    animation: entrada-foto 660ms ease-out 120ms backwards;
+  }
+
+  #presentacion #filminas .filmina:not(#apertura):not([hidden]) {
+    --desplazamiento-filmina: 12px;
+    animation: entrada-filmina 360ms ease-out;
+  }
+
+  #presentacion #filminas .filmina[data-direccion="atrás"]:not([hidden]) {
+    --desplazamiento-filmina: -12px;
+  }
+
+  #presentacion #filminas .filmina:not(#apertura):not([hidden]) :is(figure, .donut-presentation) {
+    animation: entrada-portada 460ms ease-out 90ms backwards;
+  }
+
+  #presentacion #filminas .filmina:not([hidden]) .barra i > b {
+    transform-origin: left center;
+    animation: dibujar-barra 560ms cubic-bezier(.22, .72, .25, 1) 120ms backwards;
+  }
+}
+
+@keyframes desplegar-barra-verde {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes portar-titulo-izquierda {
+  from { opacity: 0; transform: translate(38px, -12px); }
+  to { opacity: 1; transform: translate(0, 0); }
+}
+
+@keyframes revelar-letra {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes portada-foto-derecha {
+  from { opacity: 0; transform: translate(-46px, -14px) scale(.98); }
+  to { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+
+@keyframes entrada-portada {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes entrada-foto {
+  from { opacity: 0; transform: scale(.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes entrada-filmina {
+  from { opacity: .3; transform: translateX(var(--desplazamiento-filmina)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes dibujar-barra {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}

@@ -12,7 +12,7 @@ async function ampliarEnsayo(root) {
 }
 
 (() => {
-  if (window.parent !== window || document.body.classList.contains("ranking-frontal")) return;
+  if ((window.parent !== window && window.name !== "seccion-del-sitio") || document.body.classList.contains("ranking-frontal")) return;
 
   const germ = document.getElementById("germinacion");
   const host = germ || document.body;
@@ -37,7 +37,7 @@ async function ampliarEnsayo(root) {
   let dismissed = false;
 
   function update() {
-    const active = !germ || location.hash === "#germinacion";
+    const active = !document.querySelector(".sitio-seccion") && (!germ || location.hash === "#germinacion");
     if (!active || !portrait.matches) dismissed = false;
     if (active && portrait.matches && !dismissed) {
       if (!dialog.open) dialog.showModal();
@@ -58,10 +58,12 @@ async function ampliarEnsayo(root) {
   });
   portrait.addEventListener("change", update);
   window.addEventListener("hashchange", update);
-  document.addEventListener("fullscreenchange", () => {
+  function syncFullscreen() {
     if (dialog.open) dialog.close();
-    expand.hidden = !document.fullscreenEnabled || Boolean(document.fullscreenElement);
+    expand.hidden = !document.fullscreenEnabled || (window.NavegacionSitio?.isFullscreen() || Boolean(document.fullscreenElement));
     update();
-  });
-  update();
+  }
+  document.addEventListener("fullscreenchange", syncFullscreen);
+  window.addEventListener("sitio-fullscreen", syncFullscreen);
+  syncFullscreen();
 })();
