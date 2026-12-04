@@ -145,33 +145,9 @@ document.addEventListener("keydown",e=>{
 });
 window.addEventListener("hashchange",leerFilmina);
 
-const acceso=document.getElementById("accesoPresentacion");
-const presentacion=document.getElementById("presentacion");
-const formAcceso=document.getElementById("formAcceso");
-const clavePresentacion=document.getElementById("clavePresentacion");
-const errorAcceso=document.getElementById("errorAcceso");
-const sesionPresentacion="tesis-presentacion-desbloqueada";
-let habilitada=false;
-function abrirPresentacion(){
- habilitada=true;
- acceso.hidden=true;
- presentacion.hidden=false;
- presentacion.focus({preventScroll:true});
- leerFilmina();
-}
-formAcceso.addEventListener("submit",e=>{
- e.preventDefault();
- if(clavePresentacion.value!=="512837"){
-  errorAcceso.textContent="La clave es incorrecta.";
-  clavePresentacion.setAttribute("aria-invalid","true");
-  clavePresentacion.select();
-  return;
- }
- try{sessionStorage.setItem(sesionPresentacion,"1")}catch{}
- clavePresentacion.value="";
- abrirPresentacion();
-});
-clavePresentacion.addEventListener("input",()=>{
- clavePresentacion.removeAttribute("aria-invalid");errorAcceso.textContent="";
-});
-try{if(sessionStorage.getItem(sesionPresentacion)==="1")abrirPresentacion()}catch{}
+const habilitada = true;
+document.getElementById("accesoPresentacion").hidden = true;
+const presentacion = document.getElementById("presentacion");
+presentacion.hidden = false;
+presentacion.focus({preventScroll:true});
+leerFilmina();

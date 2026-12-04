@@ -15,7 +15,7 @@ window.actualizarPestanasCurvas=applyCurveTabs;
 function drawMetric(){selected.textContent="Hacé clic en una planta para consultar sus mediciones.";renderCurvaAltura(charts,PLANTAS,{variableKey:metricSelect.value,soilFilter:curveSoil,treatmentFilter:curveTreatment,onSelect:p=>{const m=CURVA_VARIABLES[metricSelect.value],v=m.value(p);selected.innerHTML="<strong>"+p.id+"</strong> · "+p.tratamiento+" · suelo "+p.sueloTipo.toLowerCase()+" · "+m.label.toLowerCase()+": "+(Number.isFinite(v)?v.toLocaleString("es-AR",{maximumFractionDigits:m.digits}):"sin dato")+" "+m.unit+" · altura: "+p.altura.toLocaleString("es-AR",{maximumFractionDigits:1})+" cm"}});applyCurveTabs()}
 metricSelect.addEventListener("change",drawMetric);drawMetric();window.addEventListener("resize",drawMetric);document.getElementById("openBiomassGraphs").onclick=()=>parent.document.getElementById("tab-growthGraphs")?.click();
 document.querySelectorAll("#curveSoilTabs [data-soil]").forEach(b=>b.onclick=()=>{curveSoil=b.dataset.soil;drawMetric()});document.querySelectorAll("#curveTreatmentTabs [data-treatment]").forEach(b=>b.onclick=()=>{curveTreatment=b.dataset.treatment;drawMetric()});
-</script><script src="pie-institucional.js?v=2"></script><script src="iconos-descarga.js?v=1"></script><script src="navegacion.js?v=2"></script><script src="sonidos-tesis.js?v=3"></script></body></html>
+</script><script src="pie-institucional.js?v=2"></script><script src="iconos-descarga.js?v=1"></script><script src="navegacion.js?v=4"></script><script src="sonidos-tesis.js?v=4"></script></body></html>
 
 
 

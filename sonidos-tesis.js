@@ -6,7 +6,6 @@
   const controls = 'button, a[href], input:is([type="button"], [type="submit"], [type="reset"], [type="image"]), [role="button"], [role="tab"]';
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let audio;
-  let pendingNavigation;
 
   async function play({ frequency, type, duration, volume }) {
     if (!AudioEngine || document.hidden) return;
@@ -41,15 +40,5 @@
     }
     if (!control.matches("#presentacion #anterior, #presentacion #siguiente")) play(buttonSound);
 
-    // Un cambio de documento corta el audio de la página que se cierra.
-    if (!AudioEngine || control.tagName !== "A" || event.defaultPrevented || event.button !== 0 ||
-        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
-        (control.target && control.target !== "_self") || control.hasAttribute("download")) return;
-    const destination = new URL(control.href);
-    if (destination.origin !== location.origin ||
-        (destination.pathname === location.pathname && destination.search === location.search)) return;
-    event.preventDefault();
-    clearTimeout(pendingNavigation);
-    pendingNavigation = setTimeout(() => location.assign(destination.href), 125);
   });
 })();

@@ -26,6 +26,7 @@ function navigate(){
  choices("soil",ds.map(d=>d.soil),"Ambos");choices("trt",ds.map(d=>d.trt),"Todos");filter();
  document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current",a.hash===location.hash?"page":"false"));
  }
+ window.prepararSeccion(active);
  window.scrollTo(0,0);
 }
 $("soil").onchange=$("trt").onchange=filter;$("plant").onchange=render;

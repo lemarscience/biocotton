@@ -7,7 +7,7 @@ body.growth-page:not(.ranking-frontal) {
 body.growth-page:not(.ranking-frontal) > main {
   position: relative;
   display: grid;
-  grid-template-rows: minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr);
   width: 100%;
   max-width: none;
   min-height: 0;
@@ -66,3 +66,28 @@ body.growth-page > header.growth-header h1 {
   margin: 0;
 }
 .growth-header .logos-tesis img { height: clamp(23px, 4.8dvh, 38px); }
+
+.growth-header .logos-tesis { margin-inline-start: auto; }
+body.growth-page .growth-page-actions { display: flex; justify-content: flex-end; padding: 1px 3px; background: white; }
+body.growth-page .growth-page-actions #ampliarPagina {
+ width: 30px; min-width: 30px; height: 30px;
+ color: #195344; background: white; border: 1px solid #afcfc3; border-radius: 6px;
+}
+.growth-page.ranking-frontal .growth-page-actions { display: none; }
+.scene-frame .stage { position: relative; }
+.stage #ampliarMesada { position: absolute; z-index: 2; right: 6px; top: 6px; background: #fffffff2; color: #195344; }
+#growthLayout.growth-window .mesada:is(:fullscreen,.visor-expandido) {
+ width: 100%; height: 100dvh; background: white; border-radius: 0;
+}
+#growthLayout .mesada.visor-expandido { position: fixed; inset: 0; z-index: 9999; }
+#growthLayout .mesada:is(:fullscreen,.visor-expandido) #alternarReferencias { display: inline-block; }
+#growthLayout .mesada:is(:fullscreen,.visor-expandido) #toggleSelectionData { display: none !important; }
+#growthLayout.growth-window .mesada:is(:fullscreen,.visor-expandido).con-referencias .scene-layout {
+ grid-template-columns: clamp(112px, 18vw, 210px) minmax(0,1fr);
+}
+#growthLayout.growth-window .mesada:is(:fullscreen,.visor-expandido).con-referencias #sunPanel {
+ display: block !important; overflow: auto; min-height: 0; padding: 6px 8px;
+}
+#growthLayout .mesada:is(:fullscreen,.visor-expandido) #sunPanel label[for="sunDate"] {
+ position: static; clip-path: none; width: auto; height: auto;
+}

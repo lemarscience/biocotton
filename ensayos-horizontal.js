@@ -16,7 +16,7 @@ async function ampliarEnsayo(root) {
 
   const germ = document.getElementById("germinacion");
   const host = germ || document.body;
-  const fullscreen = document.getElementById(germ ? "germFullscreen" : "ampliarMesada");
+  const fullscreen = document.getElementById(germ ? "germFullscreen" : "ampliarPagina");
   if (!fullscreen) return;
 
   const portrait = matchMedia("(any-pointer: coarse) and (orientation: portrait) and (max-width: 767px)");

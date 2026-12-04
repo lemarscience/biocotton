@@ -99,17 +99,13 @@ body:has(.consulta-layout) > header .logos-tesis img { height: clamp(23px,3.6dvh
 .consulta-analysis-menu { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .consulta-analysis-menu :is(label,p) { margin: 0; font-size: .72rem; }
 .consulta-significant { color: #195344; font-weight: 750; }
-.consulta-help { background: #eaf6ee; color: #195344; border: 0; border-radius: 5px; margin: 5px; padding: 5px; cursor: pointer; font-size: .73rem; }
 body:has(.consulta-layout) dialog { max-width: min(540px, 92vw); max-height: 84dvh; border: 1px solid #b7d3c9; border-radius: 10px; }
 body:has(.consulta-layout) dialog::backdrop { background: #173c3377; }
 body:has(.consulta-layout) dialog input { width: 100%; }
-#consultaVariables { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 4px 10px; }
-#consultaVariables :is(h2,ul) { margin: 0; font: .84rem/1.35 "Segoe UI",sans-serif; }
 @media (max-width: 680px) {
   .consulta-layout { grid-template-rows: auto minmax(0,1fr); }
   .consulta-sidebar { display: flex; flex-wrap: wrap; align-items: center; padding: 2px; }
   .consulta-sidebar a { padding: 2px 5px; font-size: .68rem; }
-  .consulta-help { padding: 2px 4px; margin: 2px; }
   #consultaForm { grid-template-columns: minmax(0,1fr); }
   .consulta-actions { justify-content: space-between; }
   .consulta-table :is(th,td) { padding: 2px; font-size: .64rem; }
@@ -167,3 +163,46 @@ body:has(.consulta-layout) dialog input { width: 100%; }
 #consultaPreguntas button { text-align: left; }
 #consultaBanco button:disabled { opacity: .45; cursor: default; }
 .consulta-bank-actions { justify-content: space-between; font-size: .72rem; }
+
+.consulta-recursos { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ffffff38; }
+.consulta-recursos .consulta-help {
+ display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 42px;
+ padding: 6px 8px; border: 1px solid #a8cabd; border-radius: 8px;
+ background: #edf7f1; color: #164b3c; font: 650 .78rem/1.18 "Segoe UI", sans-serif;
+ text-align: left; cursor: pointer;
+}
+.consulta-help svg { flex: none; width: 18px; height: 18px; }
+.consulta-recursos .consulta-help:hover { background: white; border-color: #78cda8; }
+.consulta-recursos .consulta-help:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+@media (max-width: 680px) {
+ .consulta-recursos { flex: 1 0 100%; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 3px; padding: 3px; }
+ .consulta-recursos .consulta-help { min-height: 32px; font-size: .73rem; padding: 4px 6px; gap: 5px; }
+ .consulta-help svg { width: 16px; height: 16px; }
+}
+
+body:has(.consulta-layout) #consultaDialogo {
+ width: min(42rem, 94vw); max-width: 94vw; padding: 0; overflow: hidden;
+ color: #193d32; background: #f3f7f5; border-radius: 14px;
+}
+#consultaDialogo[open] { display: flex; flex-direction: column; }
+.variables-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #195344; color: white; }
+.variables-cabecera h2 { margin: 0; color: inherit; font-size: 1.13rem; }
+.variables-cabecera form { margin: 0; }
+.variables-cabecera button { padding: 5px 10px; border: 1px solid #badbcd; border-radius: 6px; background: transparent; color: white; }
+#consultaVariables { display: grid; grid-template-columns: 1.15fr 1fr; align-items: start; overflow: auto; gap: 10px; padding: 12px; }
+#consultaVariables section { background: white; border: 1px solid #cfdfd5; border-radius: 9px; }
+#consultaVariables h3 { margin: 0; padding: 10px; font-size: .93rem; color: #225940; }
+#consultaVariables ul { padding: 0 10px 5px; margin: 0; list-style: none; }
+#consultaVariables li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-top: 1px solid #e3ede7; padding: 5px 0; font-size: .82rem; }
+.variable-unidad { flex: none; color: #285841; background: #edf5ef; padding: 1px 5px; border-radius: 4px; font-size: .76rem; }
+@media(max-width: 540px) { #consultaVariables { grid-template-columns: 1fr; } }
+
+#consultaModelo { display: inline-flex; flex: none; gap: 2px; padding: 2px; background: #edf5f0; border: 1px solid #b8d4c7; border-radius: 8px; }
+#consultaModelo label { position: relative; display: inline-flex; }
+#consultaModelo input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+#consultaModelo span { display: grid; place-items: center; min-width: 4.2rem; padding: 4px 9px; border-radius: 5px; color: #245646; font: 600 .76rem/1.25 "Segoe UI", sans-serif; cursor: pointer; }
+#consultaModelo label:hover input:enabled + span { background: #d8eade; }
+#consultaModelo label input:checked + span { background: #195344; color: white; }
+#consultaModelo input:focus-visible + span { outline: 2px solid #30785c; outline-offset: 2px; }
+#consultaModelo input:disabled + span { opacity: .58; cursor: default; }
+@media(pointer:coarse) { #consultaModelo span { min-height: 32px; } }

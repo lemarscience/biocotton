@@ -55,8 +55,9 @@ const consultasAlgodon = (() => {
     const spreadAxis = asksSpread ? (q.match(/\b(bloques?|tr(?:a)?tamientos?|suelos?|vari(?:a)?bles?)\b/)?.[1] || "") : "";
     const spreadKey = spreadAxis.startsWith("bloq") ? "bloque" : spreadAxis.startsWith("tr") ? "tratamiento"
       : spreadAxis.startsWith("suel") ? "suelo" : spreadAxis ? "variable" : null;
-    const high = /\b(?:mas alt[ao]s?|mayor altura|altura maxima)\b/.test(q);
-    const low = /\b(?:mas baj[ao]s?|menor altura|altura minima)\b/.test(q);
+    const compararMedias = /\btratamiento\b/.test(q) && /\b(media|promedio)\b/.test(q);
+    const high = !compararMedias && /\b(?:mas alt[ao]s?|mayor altura|altura maxima)\b/.test(q);
+    const low = !compararMedias && /\b(?:mas baj[ao]s?|menor altura|altura minima)\b/.test(q);
     const box = !spreadKey && /\b(?:boxplot|cajas?|distribucion|variabilidad|que tan variable)\b/.test(q);
     const analysis = /\b(?:anova|duncan|hubo diferencias|diferencias significativas|significancia|efecto significativo)\b/.test(q);
     if (high && low) throw Error("Podés preguntar por la planta más alta o por la más baja. Hacé una consulta por vez.");
@@ -98,6 +99,10 @@ const consultasAlgodon = (() => {
       smallest:/\b(?:menos|menor|minim[oa])\b/.test(q) || Boolean(!spreadKey && inheritedMetrics && previous.spread?.smallest)
     } : null;
     if (spread&&source==="germinacion"&&["bloque","suelo"].includes(spread.axis)) throw Error("Bloque y suelo pertenecen a crecimiento vegetativo. En germinación podés comparar la variabilidad por tratamiento o variable.");
+    const meanDirection = !spread && selected.length===1 && /\btratamiento\b/.test(q)
+      && /\b(media|promedio)\b/.test(q)
+      ? (/\b(mayor|maxim[oa]|mas alt[oa])\b/.test(q) ? "mayor"
+        : /\b(menor|minim[oa]|mas baj[oa])\b/.test(q) ? "menor" : null) : null;
     const context = follow && source===previous.source ? previous : null;
     if (preferred && source!==preferred) throw Error("La variable pertenece al otro ensayo. Cambiá el selector de ensayo a «Automático» o elegí el ensayo correspondiente.");
     const dots = selected.length===2 || /\b(dispersion|dispersar|contra|versus|vs)\b/.test(q);
@@ -139,7 +144,7 @@ const consultasAlgodon = (() => {
       const cutoff = ordered[Math.min(ordered.length,count)-1][key];
       ranking = {highest,count,rows:ordered.filter(row=>highest?row[key]>=cutoff:row[key]<=cutoff)};
     }
-    return {source,x,y,rows,kind:spread?"spread":dots?"dots":boxes?"box":line?"line":"bar",soils,seeds,blocks,pots,treatments,days,ranking,spread,namedPlants,
+    return {source,x,y,rows,meanDirection,kind:spread?"spread":dots?"dots":boxes?"box":line?"line":"bar",soils,seeds,blocks,pots,treatments,days,ranking,spread,namedPlants,
       analysis:analysis || Boolean(inheritedMetrics && previous.analysis), inferenceTable:/\bduncan\b/.test(q)&&!/\banova\b/.test(q)?"duncan":"anova", follow:Boolean(context),
       errors:/\b(desvio|desviacion|barras de error)\b/.test(q)||/\bDE\b/.test(text)||Boolean(inheritedMetrics&&previous.errors)};
   }
@@ -213,7 +218,7 @@ const consultasAlgodon = (() => {
     return {results,leaders:[...firstBySection.values()],name,unit:cv?"%":plan.y.unit,detail};
   }
   function canonical(plan) {
-    const parts = [plan.spread
+    const parts = [plan.meanDirection ? "Qué tratamiento tiene "+plan.meanDirection+" promedio de "+plan.y.label : plan.spread
       ? (plan.spread.cv?"Coeficiente de variación":"Desvío")+" "+(plan.spread.smallest?"mínimo":"máximo")+" por "+plan.spread.axis+(plan.spread.axis==="variable"?"":" · "+plan.y.label)
       : plan.ranking
       ? plan.ranking.count+" "+(plan.ranking.count===1?"planta":"plantas")+" con "+(plan.ranking.highest?"más":"menos")+" "+plan.y.label

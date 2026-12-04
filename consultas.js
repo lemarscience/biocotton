@@ -259,11 +259,13 @@
     const plantRows=plan.source==="crecimiento"?(comparedPlants || (plan.x?plan.rows:null)):null;
     return {...options,headers,rows,plantRows,singlePage:Boolean(comparedPlants&&rows.length<=5)};
   }
+  const modelos = [...$("consultaModelo").querySelectorAll("input")];
+  const modeloActual = () => modelos.find(input => input.checked).value;
   function showAnalysis() {
     if (!analysisTables) return;
-    const option=$("consultaModelo").value;
+    const option=modeloActual();
     $("consultaAlcance").textContent=analysisTables.notice;
-    $("consultaModelo").disabled=!analysisTables[option];
+    for (const input of modelos) input.disabled = !analysisTables[input.value];
     if (!analysisTables[option]) {
       $("consultaAnalisis").replaceChildren();
       $("consultaPagAnalisis").replaceChildren();
@@ -338,10 +340,10 @@
     drawFrontalPage();
   }
 
-  function mostrar() {
+  function mostrar(pregunta = $("consultaTexto").value) {
     const status=$("consultaEstado");
     try {
-      const plan=parse($("consultaTexto").value,$("consultaEnsayo").value,lastSuccessfulPlan);
+      const plan=parse(pregunta,$("consultaEnsayo").value,lastSuccessfulPlan);
       const spread=plan.spread?spreadSummary(plan):null;
       const groups=spread?[]:summarize(plan);
       if(spread)drawSpread(plan,spread);else draw(plan,groups);
@@ -362,7 +364,7 @@
       const answer=$("consultaRespuesta");
       const selectedPlants=plan.namedPlants||plan.rows;
       const singlePlant=plan.source==="crecimiento"&&selectedPlants.length===1?selectedPlants[0]:null;
-      answer.hidden=!plan.ranking&&!singlePlant&&!spread;
+      answer.hidden=!plan.ranking&&!singlePlant&&!spread&&!plan.meanDirection;
       answer.replaceChildren();
       if(spread) {
         const row=spread.results[0], heading=document.createElement("strong"), info=document.createElement("span");
@@ -383,6 +385,24 @@
           +"Bloque "+row.block+" · Suelo "+row.soil.toLowerCase()+" · "+row.treatment;
         answer.append(info);
         plantLinks(answer,row);
+      } else if(plan.meanDirection) {
+        const bestByCondition = new Map();
+        for (const group of groups) {
+          const condition = group.group + (group.day ? " · Día " + group.day : "");
+          const best = bestByCondition.get(condition);
+          const delta = best ? group.mean - best[0].mean : 0;
+          if (!best || (plan.meanDirection === "mayor" ? delta > 1e-9 : delta < -1e-9)) bestByCondition.set(condition,[group]);
+          else if (Math.abs(delta) <= 1e-9) best.push(group);
+        }
+        const heading = document.createElement("strong");
+        heading.textContent = (plan.meanDirection === "mayor" ? "Mayor" : "Menor") + " media observada · " + plan.y.label;
+        answer.append(heading);
+        for (const [condition,winners] of bestByCondition) {
+          const item = document.createElement("span");
+          item.textContent = condition + " · " + winners.map(g=>g.treatment+" (n = "+g.n+")").join(" / ")
+            + " · " + format(winners[0].mean) + " " + plan.y.unit;
+          answer.append(item);
+        }
       } else if(singlePlant) {
         plantLinks(answer,singlePlant);
       }
@@ -392,7 +412,7 @@
       $("consultaResultado").hidden=false;
       lastSuccessfulPlan=planShown=plan;
       showRankingScene(plan);
-      $("consultaModelo").value=plan.inferenceTable;
+      for (const input of modelos) input.checked = input.value === plan.inferenceTable;
       activateTab(plan.analysis?"consultaTabAnalisis":plan.ranking||plan.namedPlants?"consultaTabDatos":"consultaTabGrafica");
       delete status.dataset.error;
       status.textContent=plan.follow?"Filtros de la consulta anterior actualizados.":"";
@@ -426,7 +446,7 @@
   $("consultaAyuda").onclick=()=>$("consultaDialogo").showModal();
   $("consultaCSV").onclick=()=>{
     if(!planShown||!dataTable)return;
-    const activeModel=!$("consultaVistaAnalisis").hidden&&analysisTables?.[$("consultaModelo").value]||dataTable;
+    const activeModel=!$("consultaVistaAnalisis").hidden&&analysisTables?.[modeloActual()]||dataTable;
     const escape=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
     const csv=[activeModel.headers,...activeModel.rows].map(row=>row.map(escape).join(";")).join("\r\n");
     const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
@@ -481,14 +501,19 @@
     }
   };
   for(const source of ["crecimiento","germinacion"]) {
-    const heading=document.createElement("h2"), list=document.createElement("ul");
+    const section=document.createElement("section");
+    const heading=document.createElement("h3"), list=document.createElement("ul");
     heading.textContent=sourceName(source);
     for(const metric of metrics.filter(item=>item.source===source)) {
       const item=document.createElement("li");
-      item.textContent=label(metric);
+      const unit=document.createElement("span");
+      unit.className="variable-unidad";
+      unit.textContent=metric.unit;
+      item.append(metric.label,unit);
       list.append(item);
     }
-    $("consultaVariables").append(heading,list);
+    section.append(heading,list);
+    $("consultaVariables").append(section);
   }
   const preferred=new URLSearchParams(location.search).get("ensayo");
   if(["germinacion","crecimiento"].includes(preferred)) $("consultaEnsayo").value=preferred;
@@ -496,5 +521,7 @@
   if(shared) {
     $("consultaTexto").value=shared.slice(0,300);
     mostrar();
+  } else {
+    mostrar(preferred === "germinacion" ? "Emergencia visible al día 12" : "Volumen de raíces por tratamiento");
   }
 })();

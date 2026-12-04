@@ -573,38 +573,57 @@ $("save").onclick=()=>{
  refresh();drawCalibrationPreview();
 };
 $("export").onclick=()=>{const blob=new Blob([JSON.stringify(corrections,null,2)],{type:"application/json"}),a=document.createElement("a");a.download="correcciones.json";a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-const mesada=$("scene").closest(".panel"),filtros=document.querySelector("section.filters");
-const origenFiltros=document.createComment("filtros"),origenPlano=document.createComment("plano");
-filtros.before(origenFiltros);$("positions").before(origenPlano);
+const mesada=$("scene").closest(".panel");
 function datosMesada(d,grupo){
  const prefijo=d?d.id+" · "+(codes[d.tratamiento]||d.tratamiento)+" · Suelo "+d.sueloTipo.toLowerCase():"";
  $("resumenMesada").textContent=d?prefijo+" · "+$("measurement").selectedOptions[0].text+" · "+cnum(d.altura)+" cm · Área foliar "+cnum(FOLIAR[d.id]?.total)+" cm²":grupo.length+" macetas · "+$("measurement").selectedOptions[0].text;
 }
-function ajustarPantalla(activa){
- mesada.classList.toggle("ampliada",activa);
- document.body.classList.toggle("mesada-abierta",activa);
- $("ampliarMesada").setAttribute("aria-label", $("ampliarMesada").title = activa?"Salir de pantalla completa":"Pantalla completa");
- $("ampliarMesada").setAttribute("aria-pressed",String(activa));
- if(activa){
-  mesada.querySelector(".bar").after(filtros);
-  $("sunPanel").append($("positions"));
-  mesada.classList.toggle("con-referencias",window.innerWidth>700);
- }else{
-  origenFiltros.after(filtros);origenPlano.after($("positions"));mesada.classList.remove("con-referencias");$("ampliarMesada").focus();
+const marcoVisor = mesada;
+let origenSolar;
+let filtrosOcultos;
+function controlesDeAmpliacion(ampliado) {
+ const solar = $("sunPanel");
+ if (ampliado && !origenSolar) {
+  origenSolar = document.createComment("panel solar");
+  solar.before(origenSolar);
+  mesada.querySelector(".scene-frame").before(solar);
+  filtrosOcultos = filterPanel.hidden;
+  if (filtrosOcultos) toggleFilters.click();
+  mesada.classList.add("con-referencias");
+ } else if (!ampliado && origenSolar) {
+  origenSolar.replaceWith(solar);
+  origenSolar = null;
+  if (filterPanel.hidden !== filtrosOcultos) toggleFilters.click();
+  mesada.classList.remove("con-referencias");
  }
- $("alternarReferencias").setAttribute("aria-expanded",String(mesada.classList.contains("con-referencias")));
+ $("alternarReferencias").setAttribute("aria-expanded", String(mesada.classList.contains("con-referencias")));
+}
+const botonVisor = $("ampliarMesada");
+function actualizarAmpliacionVisor() {
+ const ampliado = document.fullscreenElement === marcoVisor || marcoVisor.classList.contains("visor-expandido");
+ controlesDeAmpliacion(ampliado);
+ botonVisor.title = ampliado ? "Reducir visor 3D" : "Ampliar visor 3D";
+ botonVisor.setAttribute("aria-label", botonVisor.title);
+ botonVisor.setAttribute("aria-pressed", String(ampliado));
  schedule();
 }
-$("ampliarMesada").onclick=async()=>{
- if(mesada.classList.contains("ampliada")){
-  if(document.fullscreenElement===mesada)await document.exitFullscreen();else ajustarPantalla(false);
- }else{
-  ajustarPantalla(true);
-  try{if(mesada.requestFullscreen)await mesada.requestFullscreen()}catch{/* Conservar la vista expandida dentro de la ventana. */}
+botonVisor.onclick = async () => {
+ if (document.fullscreenElement === marcoVisor) await document.exitFullscreen();
+ else if (marcoVisor.classList.contains("visor-expandido")) marcoVisor.classList.remove("visor-expandido");
+ else {
+  try { await marcoVisor.requestFullscreen(); }
+  catch { marcoVisor.classList.add("visor-expandido"); }
  }
+ actualizarAmpliacionVisor();
 };
-document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&mesada.classList.contains("ampliada"))ajustarPantalla(false)});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!document.fullscreenElement&&mesada.classList.contains("ampliada"))ajustarPantalla(false)});
+document.addEventListener("fullscreenchange", actualizarAmpliacionVisor);
+document.addEventListener("keydown", evento => {
+ if (evento.key === "Escape" && marcoVisor.classList.contains("visor-expandido")) {
+  marcoVisor.classList.remove("visor-expandido");
+  actualizarAmpliacionVisor();
+  botonVisor.focus();
+ }
+});
 $("alternarReferencias").onclick=()=>{
  const abierta=mesada.classList.toggle("con-referencias");
  $("alternarReferencias").setAttribute("aria-expanded",String(abierta));schedule();

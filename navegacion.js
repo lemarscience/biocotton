@@ -3,21 +3,26 @@
   const frameName = "seccion-del-sitio";
   const isSection = window.name === frameName && window !== parent;
   const root = document.documentElement;
-  const sections = new Set(["index.html", "visor.html", "presentacion.html", "consultas.html", "crecimiento_graficas.html", "curva_tratamientos.html"]);
+  const sections = new Set(["index.html", "lemarlab.html", "visor.html", "presentacion.html", "consultas.html", "crecimiento_graficas.html", "curva_tratamientos.html"]);
   let frame;
   let frameTrigger;
   let suspended = [];
   let preview;
 
-  function host() {
-    if (isSection) {
-      try { return parent.NavegacionSitio || api; } catch { return api; }
-    }
-    return api;
+  const siteDirectory = new URL(".", location.href).href;
+  let parentFullscreen = false;
+
+  function isLocal(url) {
+    return url.protocol === location.protocol && new URL(".", url).href === siteDirectory;
+  }
+
+  function sendTo(target, action, value) {
+    const origin = location.protocol === "file:" ? "*" : location.origin;
+    target.postMessage({ siteNavigation: action, value }, origin);
   }
 
   const api = {
-    active: () => Boolean(document.fullscreenElement),
+    active: () => root.matches(":fullscreen"),
     async toggle() {
       if (api.active()) {
         await document.exitFullscreen();
@@ -36,18 +41,18 @@
   exit.dataset.siteFullscreen = "";
   exit.hidden = true;
   if (window === parent || isSection) document.body.append(exit);
-  api.isFullscreen = () => host().active();
+  api.isFullscreen = () => isSection ? parentFullscreen : api.active();
 
   function syncControls() {
     const active = api.isFullscreen();
     const title = active ? "Salir de pantalla completa" : "Pantalla completa";
-    for (const button of document.querySelectorAll("[data-site-fullscreen], #ampliarMesada, #germFullscreen")) {
-      button.title = title;
-      button.setAttribute("aria-label", title);
+    for (const button of document.querySelectorAll("[data-site-fullscreen], #germFullscreen")) {
+      button.title = button.id === "ampliarPagina" ? (active ? "Salir de pantalla completa de la página" : "Ampliar página completa") : title;
+      button.setAttribute("aria-label", button.title);
       button.setAttribute("aria-pressed", String(active));
     }
-    exit.hidden = !active || [...document.querySelectorAll("[data-site-fullscreen], #ampliarMesada, #germFullscreen")].some(button => button !== exit && button.getClientRects().length > 0);
-    try { frame?.contentWindow.dispatchEvent(new Event("sitio-fullscreen")); } catch { /* Otra procedencia. */ }
+    exit.hidden = !active || [...document.querySelectorAll("[data-site-fullscreen], #germFullscreen")].some(button => button !== exit && button.getClientRects().length > 0);
+    if (frame) sendTo(frame.contentWindow, "fullscreen", active);
   }
 
   window.addEventListener("sitio-fullscreen", syncControls);
@@ -55,9 +60,10 @@
   window.addEventListener("hashchange", () => requestAnimationFrame(syncControls));
   document.addEventListener("click", async event => {
     if (event.target.closest("[role=tab]")) requestAnimationFrame(syncControls);
-    if (!event.target.closest("[data-site-fullscreen], #ampliarMesada, #germFullscreen")) return;
+    if (!event.target.closest("[data-site-fullscreen], #germFullscreen")) return;
     try {
-      await host().toggle();
+      if (isSection) sendTo(parent, "toggle");
+      else await api.toggle();
     } catch {
       syncControls();
     }
@@ -65,30 +71,68 @@
   syncControls();
 
   function showSection(url) {
+    if (frame) frame.remove();
+    else {
+      suspended = [...document.body.children].filter(element => !element.inert);
+      suspended.forEach(element => { element.inert = true; });
+    }
     frame = document.createElement("iframe");
     frame.name = frameName;
     frame.className = "sitio-seccion";
     frame.title = "Sección del sitio";
+    frame.allowFullscreen = true;
+    frame.onload = syncControls;
     frame.src = url;
-    suspended = [...document.body.children].filter(element => !element.inert);
-    suspended.forEach(element => { element.inert = true; });
     document.body.append(frame);
-    window.dispatchEvent(new Event("sitio-fullscreen"));
     frame.focus();
   }
 
+  function closeSection() {
+    frame?.remove();
+    frame = null;
+    suspended.forEach(element => { element.inert = false; });
+    suspended = [];
+    syncControls();
+    frameTrigger?.focus({ preventScroll: true });
+  }
+
   window.addEventListener("popstate", event => {
-    if (event.state?.seccionSitio && !frame) {
-      showSection(event.state.seccionSitio);
-    } else if (!event.state?.seccionSitio && frame) {
-      frame.remove();
-      frame = null;
-      suspended.forEach(element => { element.inert = false; });
-      suspended = [];
+    const url = event.state?.seccionSitio;
+    if (url) {
+      if (frame?.src !== url) showSection(url);
+    } else if (frame) closeSection();
+  });
+
+  window.addEventListener("message", event => {
+    if (location.protocol !== "file:" && event.origin !== location.origin) return;
+    const { siteNavigation, value } = event.data || {};
+    if (isSection && event.source === parent && siteNavigation === "fullscreen") {
+      parentFullscreen = value === true;
       window.dispatchEvent(new Event("sitio-fullscreen"));
-      frameTrigger?.focus({ preventScroll: true });
+      return;
+    }
+    if (!frame || event.source !== frame.contentWindow) return;
+    if (siteNavigation === "toggle") {
+      api.toggle().catch(syncControls);
+    } else if (siteNavigation === "ready") syncControls();
+    else if (siteNavigation === "open" && typeof value === "string") {
+      const url = new URL(value, location.href);
+      const page = url.pathname.split("/").pop();
+      if (!isLocal(url) || (!sections.has(page) && page)) return;
+      const home = new URL(location.href);
+      home.hash = "";
+      if ((home.href === siteDirectory || home.href === new URL("index.html", siteDirectory).href) &&
+          (page === "index.html" || !page) && !url.search) {
+        history.pushState(null, "", url.hash || "#inicio");
+        closeSection();
+        window.dispatchEvent(new Event("hashchange"));
+      } else {
+        history.pushState({ seccionSitio: url.href }, "");
+        showSection(url.href);
+      }
     }
   });
+  if (isSection) sendTo(parent, "ready");
 
   function showPreview(content, trigger) {
     if (!preview) {
@@ -151,7 +195,7 @@
     const anchor = event.target.closest("a[href]:not([download])");
     if (!anchor) return;
     const url = new URL(anchor.href, location.href);
-    const local = url.origin === location.origin && new URL(".", url).href === new URL(".", location.href).href;
+    const local = isLocal(url);
     const page = url.pathname.split("/").pop();
     const photoPage = local && page === "foto.html";
     const imageLink = /\.(?:png|jpe?g|webp|svg|gif|avif)$/i.test(url.pathname) ||
@@ -166,9 +210,13 @@
       else media.alt = anchor.querySelector("img")?.alt || anchor.title || "Imagen ampliada";
       media.src = url.href;
       showPreview(media, anchor);
-    } else if (local && !isSection && api.active() && (sections.has(page) || !page) &&
+    } else if (local && (isSection || api.active()) && (sections.has(page) || !page) &&
         (url.pathname !== location.pathname || url.search !== location.search)) {
       event.preventDefault();
+      if (isSection) {
+        sendTo(parent, "open", url.href);
+        return;
+      }
       frameTrigger = anchor;
       history.pushState({ seccionSitio: url.href }, "");
       showSection(url.href);
