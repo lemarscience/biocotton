@@ -33,14 +33,17 @@ async function task(message, action) {
   const controls = [...document.querySelectorAll(".lab-layout :is(input,select,button,textarea)")];
   const disabled = controls.map(control => control.disabled);
   controls.forEach(control => { control.disabled = true; });
-  get("status").textContent = message;
+  get("progress").hidden = false;
+  get("status").textContent = enginePromise ? message : "Iniciando R en el navegador… La primera carga puede tardar unos segundos.";
   try {
     const engine = await startR();
+    get("status").textContent = message;
     await action(engine);
     get("status").textContent = "Sesión de R activa.";
   } catch (error) {
     get("status").textContent = error.message;
   } finally {
+    get("progress").hidden = true;
     controls.forEach((control, index) => { control.disabled = disabled[index]; });
     run.disabled = !currentTable || !get("response").options.length;
     get("download").disabled = !lastOutput;
@@ -176,7 +179,12 @@ function analysisScript() {
   const selected = indexes.filter(Boolean);
   if (new Set(selected).size !== selected.length) throw new Error("Elegí columnas diferentes para la variable, el tratamiento, el bloque y la condición.");
   const alpha = Number(get("alpha").value);
-  const duncan = get("method").value === "duncan";
+  const method = get("method").value;
+  const comparison = {
+    duncan: ["duncan.test", "Duncan"],
+    tukey: ["HSD.test", "Tukey"],
+    lsd: ["LSD.test", "LSD de Fisher"]
+  }[method];
   return `local({
   cat("Variable:", names(datos)[${response}], "\\n")
   condicion <- ${stratum ? "factor(datos[[" + stratum + "]])" : 'factor(rep("Todos los registros", nrow(datos)))'}
@@ -256,12 +264,49 @@ function analysisScript() {
     if (df.residual(modelo) < 1 || anyNA(coef(modelo))) stop("El diseño no permite estimar todos los efectos y el error residual.")
     cat("Observaciones:", nrow(grupo), "\\n")
     print(summary(modelo))
-    if (${duncan ? "TRUE" : "FALSE"}) {
-      if (deviance(modelo) <= 0) stop("Duncan requiere varianza residual positiva.")
-      cat("\\nGrupos de Duncan · alfa = ${alpha}\\n")
-      print(agricolae::duncan.test(modelo, "tratamiento", alpha = ${alpha})$groups)
-    }
     residuos <- residuals(modelo)
+    cat("\\nSupuestos del ANOVA · alfa = ${alpha}\\n")
+    informar <- function(nombre, estadistico, p) {
+      cat(nombre, " = ", signif(estadistico,4), " · p = ", format.pval(p,digits=4), " · ",
+        if (p < ${alpha}) "se rechaza H0" else "sin evidencia para rechazar H0", "\\n", sep="")
+    }
+    if (length(residuos) >= 3L && length(residuos) <= 5000L && sd(residuos) > 0) {
+      normalidad <- shapiro.test(residuos)
+      informar("Shapiro-Wilk de residuos · W", normalidad$statistic, normalidad$p.value)
+    } else cat("Shapiro-Wilk: se requieren de 3 a 5000 residuos con variación.\\n")
+
+    ${block ? 'base_levene <- residuos; cat("Levene sobre residuos con ajuste por bloque (p orientativo).\\n")' : 'base_levene <- grupo$y'}
+    desviacion <- abs(base_levene - ave(base_levene, grupo$tratamiento, FUN=median))
+    homogeneidad <- anova(lm(desviacion ~ tratamiento, data=grupo))
+    p_levene <- homogeneidad["tratamiento","Pr(>F)"]
+    if (all(lengths(muestras) >= 2L) && is.finite(p_levene)) {
+      informar("Levene centrado en la mediana · F", homogeneidad["tratamiento","F value"], p_levene)
+    } else cat("Levene: dispersión no estimable o menos de dos observaciones por tratamiento.\\n")
+
+    ${comparison ? `
+    cat("\\nComparación de medias · ${comparison[1]} · alfa = ${alpha}\\n")
+    p_tratamiento <- anova(modelo)["tratamiento","Pr(>F)"]
+    if (deviance(modelo) <= 0 || !is.finite(p_tratamiento)) {
+      cat("La comparación requiere varianza residual positiva.\\n")
+    } else if (${block ? 'length(unique(as.vector(table(grupo$bloque, grupo$tratamiento)))) != 1L' : 'FALSE'}) {
+      cat("La comparación de estas medias requiere igual número de observaciones en cada combinación de bloque y tratamiento.\\n")
+    } else if (${method === "lsd" ? `p_tratamiento > ${alpha}` : 'FALSE'}) {
+      cat("LSD protegido: el ANOVA del tratamiento no es significativo.\\n")
+    } else {
+      grupos <- agricolae::${comparison[0]}(modelo, "tratamiento", alpha=${alpha}, group=TRUE)$groups
+      if (!is.null(grupos)) {
+        print(grupos)
+        cat("Los tratamientos con alguna letra en común no difieren según esta prueba.\\n")
+        letras <- as.character(grupos[rownames(resumen),"groups"])
+        limites <- range(c(0,medias))
+        margen <- max(diff(limites)*.15, .Machine$double.eps)
+        posiciones <- barplot(medias, col=tonos, names.arg=names(muestras),
+          ylim=c(limites[1],limites[2]+margen), ylab=variable, main=titulo("Medias por tratamiento"),
+          sub=paste("${comparison[1]} · alfa =", ${alpha}))
+        text(posiciones, pmax(medias,0), labels=letras, pos=3, font=2)
+      }
+    }
+    ` : ""}
     plot(fitted(modelo), residuos, main=paste("Residuos ·", nivel),
       xlab="Valores ajustados", ylab="Residuos", pch=16)
     abline(h=0, lty=2)
@@ -277,8 +322,6 @@ function analysisScript() {
     }
     qqnorm(residuos, main=paste("Q-Q normal ·", nivel))
     if (length(unique(residuos)) > 1L) qqline(residuos)
-    if (length(residuos) >= 3L && length(residuos) <= 5000L && length(unique(residuos)) > 1L)
-      print(shapiro.test(residuos))
   }
   for (nivel in levels(droplevels(tabla$condicion))) {
     cat("\\n", nivel, "\\n", sep = "")
@@ -288,11 +331,11 @@ function analysisScript() {
 })`;
 }
 
-async function evaluate(engine, script, installDuncan = false) {
-  if (installDuncan && !(await engine.evalRBoolean('requireNamespace("agricolae", quietly = TRUE)'))) {
-    get("status").textContent = "Instalando agricolae para la prueba de Duncan…";
+async function evaluate(engine, script, installPosthoc = false) {
+  if (installPosthoc && !(await engine.evalRBoolean('requireNamespace("agricolae", quietly = TRUE)'))) {
+    get("status").textContent = "Preparando las pruebas de comparación de medias…";
     await engine.installPackages(["agricolae"]);
-    if (!(await engine.evalRBoolean('requireNamespace("agricolae", quietly = TRUE)'))) throw new Error("No se pudo instalar agricolae. Podés ejecutar ANOVA y volver a intentar Duncan.");
+    if (!(await engine.evalRBoolean('requireNamespace("agricolae", quietly = TRUE)'))) throw new Error("No se pudo instalar agricolae. Podés ejecutar ANOVA y volver a intentar la comparación.");
   }
   const shelter = await new engine.Shelter();
   try {
@@ -336,7 +379,7 @@ get("form").onsubmit = event => {
   task("Ejecutando el análisis…", async engine => {
     const script = analysisScript();
     get("code").value = script;
-    await evaluate(engine, script, get("method").value === "duncan");
+    await evaluate(engine, script, get("method").value !== "anova");
   });
 };
 get("run-code").onclick = () => task("Ejecutando el código R…", engine => evaluate(engine, get("code").value));

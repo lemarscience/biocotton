@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LEMARlab · BIOESTIMULANTES</title>
+<title>lemarlab</title>
 <link rel="icon" type="image/png" href="lemarlab-icono.png">
 <link rel="stylesheet" href="marcas.css">
 <link rel="stylesheet" href="navegacion.css?v=2">
 <link rel="stylesheet" href="pie-institucional.css?v=1">
-<link rel="stylesheet" href="lemarlab.css?v=10">
+<link rel="stylesheet" href="lemarlab.css?v=11">
 </head>
 <body class="lab">
 <header class="encabezado-institucional">
@@ -47,7 +47,7 @@
     <label>Tratamiento <select id="lab-treatment" required></select></label>
     <label>Bloque <select id="lab-block"><option value="">Sin bloque</option></select></label>
     <label>Separar por <select id="lab-stratum"><option value="">Sin separar</option></select></label>
-    <label>Prueba <select id="lab-method"><option value="anova">ANOVA</option><option value="duncan">ANOVA y Duncan</option></select></label>
+    <label>Prueba <select id="lab-method"><option value="anova">ANOVA</option><option value="duncan">ANOVA y Duncan</option><option value="tukey">ANOVA y Tukey</option><option value="lsd">ANOVA y LSD de Fisher</option></select></label>
     <label>Nivel α <input id="lab-alpha" type="number" value="0.05" min="0.001" max="0.2" step="0.001" required></label>
    </div>
    <p>El ANOVA estima el efecto del tratamiento, con bloque opcional. Si elegís una condición, como suelo, se analiza cada nivel por separado.</p>
@@ -58,6 +58,7 @@
 print(imagenes)</textarea></label>
    <div class="lab-buttons"><button id="lab-run-code" type="button">Ejecutar código</button><button id="lab-download-code" type="button">Descargar .R</button></div>
   </details>
+  <progress id="lab-progress" aria-label="R está trabajando" hidden></progress>
   <p id="lab-status" role="status">R se inicia al usar el laboratorio por primera vez.</p>
  </section>
  <section class="lab-card lab-results" aria-labelledby="lab-results">
@@ -68,6 +69,6 @@ print(imagenes)</textarea></label>
 </main>
 <script src="navegacion.js?v=6"></script>
 <script src="pie-institucional.js?v=2"></script>
-<script src="lemarlab.js?v=5" defer></script>
+<script src="lemarlab.js?v=6" defer></script>
 </body>
 </html>

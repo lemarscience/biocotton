@@ -79,6 +79,7 @@
 .lab-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px 10px; }
 .lab-card details { margin: 12px 0 0; padding-top: 8px; border-top: 1px solid var(--lab-line); }
 .lab-card summary { margin-bottom: 6px; color: var(--lab-accent); font-weight: 650; cursor: pointer; }
+#lab-progress { display: block; width: 100%; height: 8px; margin-top: 12px; accent-color: var(--lab-accent); }
 #lab-status { margin-bottom: 0; }
 #lab-output { overflow: auto; max-height: 48vh; min-height: 7rem; margin: 9px 0 0; padding: 9px; border-radius: 7px; background: #132f43; color: #ebf6fc; }
 #lab-gallery, #lab-plots { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,100px),1fr)); gap: 8px; }
