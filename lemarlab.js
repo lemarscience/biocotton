@@ -78,9 +78,10 @@ async function importTable(engine, expression) {
   finally { await engine.destroy(info); }
   const count = (metadata.length - 1) / 2;
   const columns = metadata.slice(1, 1 + count);
-  for (const id of choices) {
+  for (const id of [...choices, "factor"]) {
     const select = get(id);
     select.replaceChildren();
+    if (id === "factor") select.add(new Option("Elegí una columna", ""));
     if (id === "block" || id === "stratum") select.add(new Option(id === "block" ? "Sin bloque" : "Sin separar", ""));
     columns.forEach((column,index) => {
       if (id !== "response" || metadata[1+count+index] === "numeric") select.add(new Option(column, String(index+1)));
@@ -173,34 +174,60 @@ get("images").onchange = () => {
   });
 };
 
+get("method").onchange = () => {
+  const factorial = get("method").value === "factorial";
+  get("factor-field").hidden = !factorial;
+  get("factor").required = factorial;
+};
+
 function analysisScript() {
   const indexes = choices.map(id => Number(get(id).value));
   const [response, treatment, block, stratum] = indexes;
+  const method = get("method").value;
+  const factor = method === "factorial" ? Number(get("factor").value) : 0;
+  if (method === "factorial" && !factor) throw new Error("Elegí el segundo factor.");
+  if (method === "kruskal" && block) throw new Error("Para Kruskal–Wallis, seleccioná «Sin bloque» si los grupos son independientes.");
+  indexes.push(factor);
   const selected = indexes.filter(Boolean);
   if (new Set(selected).size !== selected.length) throw new Error("Elegí columnas diferentes para la variable, el tratamiento, el bloque y la condición.");
   const alpha = Number(get("alpha").value);
-  const method = get("method").value;
   const comparison = {
     duncan: ["duncan.test", "Duncan"],
     tukey: ["HSD.test", "Tukey"],
     lsd: ["LSD.test", "LSD de Fisher"]
   }[method];
   return `local({
+  emitir <- function(tipo, ...) {
+    campos <- vapply(list(...), function(x) utils::URLencode(as.character(x), reserved=TRUE, repeated=TRUE), "")
+    cat(paste(c("@@lemarlab",tipo,campos),collapse="|"), "\\n", sep="")
+  }
   cat("Variable:", names(datos)[${response}], "\\n")
   condicion <- ${stratum ? "factor(datos[[" + stratum + "]])" : 'factor(rep("Todos los registros", nrow(datos)))'}
   tabla <- data.frame(y = datos[[${response}]], tratamiento = factor(datos[[${treatment}]]),
-    bloque = ${block ? "factor(datos[[" + block + "]])" : "1L"}, condicion)
+    bloque = ${block ? "factor(datos[[" + block + "]])" : "1L"},
+    factorB = ${factor ? "factor(datos[[" + factor + "]])" : "1L"}, condicion)
   tabla$fila <- seq_len(nrow(datos))
   tabla <- tabla[complete.cases(tabla) & is.finite(tabla$y), , drop = FALSE]
   if (!nrow(tabla)) stop("No quedan observaciones completas.")
   ajuste <- function(grupo) {
     grupo <- droplevels(grupo)
     variable <- names(datos)[${response}]
-    muestras <- split(grupo$y, grupo$tratamiento)
+    agrupacion <- ${factor ? 'interaction(grupo$tratamiento, grupo$factorB, sep=" × ", drop=TRUE)' : 'grupo$tratamiento'}
+    muestras <- split(grupo$y, agrupacion)
+    if (nlevels(grupo$tratamiento) < 2) stop("Se requieren al menos dos tratamientos.")
+    ${factor ? 'if (nlevels(grupo$factorB) < 2 || any(table(grupo$tratamiento,grupo$factorB)==0)) stop("El factorial requiere al menos dos niveles por factor y todas las combinaciones A × B.")' : ""}
     resumen <- t(vapply(muestras, function(x) c(n=length(x), media=mean(x),
       DE=sd(x), EE=sd(x)/sqrt(length(x)), mediana=median(x),
       min=min(x), max=max(x), RIC=IQR(x)), numeric(8)))
     print(round(resumen, 3))
+    if (${method === "kruskal" ? "TRUE" : "FALSE"}) {
+      if (length(unique(grupo$y)) < 2L) stop("Kruskal–Wallis requiere variación en la respuesta.")
+      prueba <- kruskal.test(y ~ tratamiento, data=grupo)
+      print(prueba)
+      emitir("prueba",nivel,"Kruskal–Wallis",prueba$parameter,prueba$statistic,prueba$p.value,${alpha})
+      boxplot(muestras, main=paste("Kruskal–Wallis ·", nivel), ylab=variable, col="#cae0ee")
+      return(invisible(NULL))
+    }
     boxplot(muestras, main=paste("Distribución ·", nivel), ylab=variable, col="#cae0ee")
     stripchart(muestras, vertical=TRUE, method="stack", main=paste("Observaciones ·", nivel),
       ylab=variable, pch=16, col="#19557a")
@@ -260,28 +287,47 @@ function analysisScript() {
     }
     if (nlevels(grupo$tratamiento) < 2) stop("Se requieren al menos dos tratamientos.")
     ${block ? 'if (nlevels(grupo$bloque) < 2) stop("Se requieren al menos dos bloques.")' : ""}
-    modelo <- aov(y ~ ${block ? "bloque + " : ""}tratamiento, data = grupo)
+    modelo <- aov(y ~ ${block ? "bloque + " : ""}tratamiento${factor ? " * factorB" : ""}, data = grupo)
     if (df.residual(modelo) < 1 || anyNA(coef(modelo))) stop("El diseño no permite estimar todos los efectos y el error residual.")
     cat("Observaciones:", nrow(grupo), "\\n")
     print(summary(modelo))
+    tabla_anova <- anova(modelo)
+    for (i in seq_len(nrow(tabla_anova))) {
+      termino <- trimws(rownames(tabla_anova)[i])
+      ${factor ? `termino <- switch(termino, tratamiento=names(datos)[${treatment}], factorB=names(datos)[${factor}],
+        "tratamiento:factorB"=paste(names(datos)[${treatment}], "×", names(datos)[${factor}]), termino)` : ""}
+      emitir("prueba",nivel,termino,tabla_anova[i,"Df"],tabla_anova[i,"F value"],tabla_anova[i,"Pr(>F)"],${alpha})
+    }
+    if (${factor ? 'length(unique(as.vector(table(grupo$bloque, grupo$tratamiento, grupo$factorB)))) > 1' : 'FALSE'}) {
+      cat("Diseño desbalanceado: el ANOVA usa sumas de cuadrados secuenciales (tipo I).\\n")
+      emitir("aviso",nivel,"Diseño desbalanceado. El ANOVA usa sumas de cuadrados secuenciales (tipo I).")
+    }
     residuos <- residuals(modelo)
     cat("\\nSupuestos del ANOVA · alfa = ${alpha}\\n")
     informar <- function(nombre, estadistico, p) {
+      emitir("supuesto",nivel,nombre,"",estadistico,p,${alpha})
       cat(nombre, " = ", signif(estadistico,4), " · p = ", format.pval(p,digits=4), " · ",
         if (p < ${alpha}) "se rechaza H0" else "sin evidencia para rechazar H0", "\\n", sep="")
     }
     if (length(residuos) >= 3L && length(residuos) <= 5000L && sd(residuos) > 0) {
       normalidad <- shapiro.test(residuos)
       informar("Shapiro-Wilk de residuos · W", normalidad$statistic, normalidad$p.value)
-    } else cat("Shapiro-Wilk: se requieren de 3 a 5000 residuos con variación.\\n")
+    } else {
+      cat("Shapiro-Wilk: se requieren de 3 a 5000 residuos con variación.\\n")
+      emitir("aviso",nivel,"Shapiro–Wilk requiere de 3 a 5000 residuos con variación.")
+    }
 
     ${block ? 'base_levene <- residuos; cat("Levene sobre residuos con ajuste por bloque (p orientativo).\\n")' : 'base_levene <- grupo$y'}
-    desviacion <- abs(base_levene - ave(base_levene, grupo$tratamiento, FUN=median))
-    homogeneidad <- anova(lm(desviacion ~ tratamiento, data=grupo))
-    p_levene <- homogeneidad["tratamiento","Pr(>F)"]
+    ${block ? 'emitir("aviso",nivel,"Levene sobre los residuos ajustados por bloque se interpreta como diagnóstico orientativo.")' : ""}
+    desviacion <- abs(base_levene - ave(base_levene, agrupacion, FUN=median))
+    homogeneidad <- anova(lm(desviacion ~ agrupacion))
+    p_levene <- homogeneidad["agrupacion","Pr(>F)"]
     if (all(lengths(muestras) >= 2L) && is.finite(p_levene)) {
-      informar("Levene centrado en la mediana · F", homogeneidad["tratamiento","F value"], p_levene)
-    } else cat("Levene: dispersión no estimable o menos de dos observaciones por tratamiento.\\n")
+      informar("Levene centrado en la mediana · F", homogeneidad["agrupacion","F value"], p_levene)
+    } else {
+      cat("Levene: dispersión no estimable o menos de dos observaciones por grupo.\\n")
+      emitir("aviso",nivel,"Levene no disponible. Revisá la dispersión y el tamaño de los grupos.")
+    }
 
     ${comparison ? `
     cat("\\nComparación de medias · ${comparison[1]} · alfa = ${alpha}\\n")
@@ -298,6 +344,8 @@ function analysisScript() {
         print(grupos)
         cat("Los tratamientos con alguna letra en común no difieren según esta prueba.\\n")
         letras <- as.character(grupos[rownames(resumen),"groups"])
+        for (j in seq_along(medias))
+          emitir("media",nivel,names(muestras)[j],medias[j],letras[j],variable,"${comparison[1]}",${alpha})
         limites <- range(c(0,medias))
         margen <- max(diff(limites)*.15, .Machine$double.eps)
         posiciones <- barplot(medias, col=tonos, names.arg=names(muestras),
@@ -313,7 +361,7 @@ function analysisScript() {
     plot(fitted(modelo), grupo$y, main=titulo("Observado y ajustado"), xlab="Valor ajustado", ylab=variable, pch=16)
     abline(a=0,b=1,lty=2)
     hist(residuos, main=titulo("Distribución de residuos"), xlab="Residuo", col="#9bc6de")
-    boxplot(residuos ~ grupo$tratamiento, main=titulo("Residuos por tratamiento"), xlab="Tratamiento", ylab="Residuo", col=tonos)
+    boxplot(residuos ~ agrupacion, main=titulo("Residuos por grupo"), xlab="Grupo", ylab="Residuo", col=tonos)
     abline(h=0,lty=2)
     cook <- cooks.distance(modelo)
     if (any(is.finite(cook))) {
@@ -326,9 +374,116 @@ function analysisScript() {
   for (nivel in levels(droplevels(tabla$condicion))) {
     cat("\\n", nivel, "\\n", sep = "")
     tryCatch(ajuste(tabla[tabla$condicion == nivel, , drop = FALSE]),
-      error = function(error) cat("Análisis no disponible:", conditionMessage(error), "\\n"))
+      error = function(error) {
+        cat("Análisis no disponible:", conditionMessage(error), "\\n")
+        emitir("aviso",nivel,conditionMessage(error))
+      })
   }
 })`;
+}
+
+const formatResult = new Intl.NumberFormat("es-AR", {maximumSignificantDigits: 5});
+
+function resultTable(headers, rows) {
+  const table = document.createElement("table");
+  const head = table.createTHead().insertRow();
+  for (const label of headers) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const values of rows) {
+    const row = body.insertRow();
+    for (const value of values) row.insertCell().textContent = value;
+  }
+  return table;
+}
+
+function meansVector(rows, level) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  function draw(tag, attrs, label) {
+    const node = document.createElementNS(svg.namespaceURI, tag);
+    for (const [key,value] of Object.entries(attrs)) node.setAttribute(key, value);
+    if (label !== undefined) node.textContent = label;
+    svg.append(node);
+  }
+  const width = Math.max(600, rows.length * 82 + 80);
+  const values = rows.map(row => Number(row[1]));
+  const min = Math.min(0,...values);
+  const max = Math.max(0,...values);
+  const range = max-min || 1;
+  const y = value => 245 - (value-min)/range*165;
+  svg.setAttribute("viewBox", "0 0 " + width + " 385");
+  svg.setAttribute("font-family", "sans-serif");
+  svg.setAttribute("font-size", "13");
+  draw("rect",{width,height:385,fill:"white"});
+  draw("text",{x:20,y:25,"font-size":16,"font-weight":"bold"}, "Medias · " + level);
+  draw("text",{x:20,y:46}, rows[0][3] + " · " + rows[0][4] + " · α = " + formatResult.format(rows[0][5]));
+  draw("line",{x1:45,x2:width-20,y1:y(0),y2:y(0),stroke:"#47606e"});
+  const step = (width-72)/rows.length;
+  rows.forEach(([label,,letters], i) => {
+    const x = 46 + step*(i+.5);
+    const top = y(Math.max(0,values[i]));
+    draw("rect",{x:x-22,y:top,width:44,height:Math.abs(y(values[i])-y(0)),fill:"#24688a"});
+    draw("text",{x,y:top-8,"text-anchor":"middle","font-weight":"bold"}, letters + " · " + formatResult.format(values[i]));
+    draw("text",{x,y:260,transform:"rotate(38 "+x+" 260)"}, label.length > 24 ? label.slice(0,23)+"…" : label);
+  });
+  const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "medias-lemarlab.svg";
+  link.textContent = "Descargar gráfico SVG";
+  return link;
+}
+
+function renderSummary(records) {
+  const output = get("summary");
+  output.replaceChildren();
+  const groups = new Map();
+  for (const [type,level,...values] of records) {
+    if (!groups.has(level)) groups.set(level, {prueba:[], supuesto:[], aviso:[], media:[]});
+    groups.get(level)[type]?.push(values);
+  }
+  const number = value => value && Number.isFinite(Number(value)) ? formatResult.format(value) : "—";
+  for (const [level, group] of groups) {
+    const section = document.createElement("section");
+    const title = document.createElement("h3");
+    title.textContent = level;
+    section.append(title);
+    for (const [type,label] of [["prueba","Pruebas del modelo"],["supuesto","Diagnóstico de supuestos"]]) {
+      const data = group[type];
+      if (!data.length) continue;
+      const table = resultTable(["Prueba o efecto","gl","Estadístico","p"], data.map(
+        ([name,df,stat,p]) => [name,number(df),number(stat),number(p)]
+      ));
+      const caption = table.createCaption();
+      caption.textContent = label;
+      data.forEach((row,i) => {
+        if (!Number.isFinite(Number(row[3])) || Number(row[3]) >= Number(row[4])) return;
+        const cell = table.tBodies[0].rows[i].cells[3];
+        cell.className = type === "supuesto" ? "lab-warning" : "lab-significant";
+        cell.append(type === "supuesto" ? " · Revisar supuesto" : " · Significativo");
+      });
+      section.append(table);
+    }
+    for (const [message] of group.aviso) {
+      const note = document.createElement("p");
+      note.className = "lab-warning";
+      note.textContent = message;
+      section.append(note);
+    }
+    if (group.media.length) {
+      const table = resultTable(["Tratamiento","Media","Grupo"], group.media.map(
+        ([name,mean,letters]) => [name,number(mean),letters]
+      ));
+      const caption = table.createCaption();
+      caption.textContent = group.media[0][4] + " · Letras de significancia";
+      section.append(table, meansVector(group.media,level));
+    }
+    output.append(section);
+  }
 }
 
 async function evaluate(engine, script, installPosthoc = false) {
@@ -340,7 +495,16 @@ async function evaluate(engine, script, installPosthoc = false) {
   const shelter = await new engine.Shelter();
   try {
     const capture = await shelter.captureR(script, {withAutoprint: true, captureGraphics: true});
-    lastOutput = capture.output.map(item => typeof item.data === "string" ? item.data : "").filter(Boolean).join("\n");
+    const lines = capture.output.map(item => typeof item.data === "string" ? item.data : "").filter(Boolean).join("\n").split(/\r?\n/);
+    const records = [];
+    lastOutput = lines.filter(line => {
+      if (!line.startsWith("@@lemarlab|")) return true;
+      try { records.push(line.split("|").slice(1).map(decodeURIComponent)); }
+      catch { return true; }
+      return false;
+    }).join("\n");
+    renderSummary(records);
+    get("console").open = !records.length;
     get("output").textContent = lastOutput || "La ejecución terminó sin salida de texto.";
     get("plots").replaceChildren(...capture.images.map((bitmap, index) => {
       const canvas = document.createElement("canvas");
@@ -379,7 +543,7 @@ get("form").onsubmit = event => {
   task("Ejecutando el análisis…", async engine => {
     const script = analysisScript();
     get("code").value = script;
-    await evaluate(engine, script, get("method").value !== "anova");
+    await evaluate(engine, script, ["duncan","tukey","lsd"].includes(get("method").value));
   });
 };
 get("run-code").onclick = () => task("Ejecutando el código R…", engine => evaluate(engine, get("code").value));
