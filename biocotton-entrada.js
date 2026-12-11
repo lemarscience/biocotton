@@ -10,14 +10,15 @@
   intro.hidden=true;
   clearTimeout(timer);
   document.removeEventListener("keydown",shortcut);
+  document.removeEventListener("focusin",dismiss);
   motion.removeEventListener("change",dismiss);
  }
  function shortcut(event){ if(event.key==="Escape")dismiss(); }
- intro.querySelector("button").addEventListener("click",dismiss);
+ document.addEventListener("focusin",dismiss,{once:true});
  intro.addEventListener("animationend",event=>{if(event.target===intro && event.animationName==="bc-unveil")dismiss()});
  document.addEventListener("keydown",shortcut);
  motion.addEventListener("change",dismiss);
  window.addEventListener("pagehide",dismiss,{once:true});
  intro.hidden=false; intro.dataset.run="";
- timer=setTimeout(dismiss,3100);
+ timer=setTimeout(dismiss,4400);
 })();
