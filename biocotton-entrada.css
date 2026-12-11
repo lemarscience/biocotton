@@ -4,12 +4,7 @@
 .bc-intro[data-run]{animation:bc-unveil .68s 3.42s both}
 .bc-brand{padding:1rem;text-align:center}
 .bc-logo{position:relative;display:grid;place-items:center;width:clamp(6.5rem,22vw,9rem);aspect-ratio:1;margin:auto auto 1.12rem;animation:bc-logo-in .94s cubic-bezier(.19,.76,.26,1) both}
-.bc-logo-placa{position:relative;display:grid;place-items:center;width:76%;height:76%;background:transparent}
-.bc-logo-placa img{width:83%;height:83%;display:block;filter:brightness(1.32) saturate(.88) drop-shadow(0 0 10px #72d9a14e);animation:bc-mark-focus 3.2s ease-in-out both}
-.bc-logo-placa::after{content:"";pointer-events:none;position:absolute;inset:8.5%;mask:url("favicon.svg") center/contain no-repeat;background:linear-gradient(115deg,transparent 40%,#ddffd488 49%,transparent 57%) -90% 0/250% 100% no-repeat;animation:bc-shine 1.05s 1.56s both}
-.bc-intro-sonido:not([hidden]){position:absolute;right:max(.8rem,env(safe-area-inset-right));bottom:max(.8rem,env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:.4rem;background:#0e2c26ab;color:#e6f4e5;border:1px solid #a9d3af55;border-radius:8px;min-height:44px;padding:0 .62rem;font:600 .72rem system-ui;cursor:pointer}
-.bc-intro-sonido:hover{background:#1a473a}
-.bc-intro-sonido:focus-visible{outline:2px solid #d8edb4;outline-offset:3px}
+.bc-logo img{width:63%;height:63%;display:block;filter:brightness(1.32) saturate(.88);animation:bc-mark-focus 3.2s ease-in-out both}
 .bc-orbita{position:absolute;inset:1%;rotate:-13deg;pointer-events:none}
 .bc-orbita::before{content:"";position:absolute;inset:0;border:1px solid #beecab43;border-radius:50%;animation:bc-ring 1s .28s both}
 .bc-orbita::after{content:"";width:6px;height:6px;position:absolute;left:0;top:0;border-radius:50%;background:#f8ffda;box-shadow:0 0 8px 2px #dbf9a9,0 0 23px 7px #a7f3b082;offset-path:ellipse(50% 50% at 50% 50%);animation:bc-spark 3.22s .24s linear both}
@@ -21,7 +16,6 @@
 @keyframes bc-ring{from{opacity:0;scale:.8}to{opacity:1;scale:1}}
 @keyframes bc-spark{0%{opacity:0;offset-distance:0%}10%,88%{opacity:1}100%{opacity:0;offset-distance:200%}}
 @keyframes bc-mark-focus{0%{transform:scale(.82)}27%{transform:scale(1.02)}56%{transform:translateY(-3px) scale(1.07)}100%{transform:scale(1)}}
-@keyframes bc-shine{from{background-position:120% 0}to{background-position:-60% 0}}
 
 @keyframes bc-word-in{from{opacity:0;translate:0 12px;clip-path:inset(0 0 100% 0)}to{opacity:1;translate:0;clip-path:inset(0)}}
 @keyframes bc-unveil{to{opacity:0;visibility:hidden}}
