@@ -3,7 +3,7 @@
   const frameName = "seccion-del-sitio";
   const isSection = window.name === frameName && window !== parent;
   const root = document.documentElement;
-  const sections = new Set(["index.html", "lemarlab.html", "visor.html", "presentacion.html", "consultas.html", "crecimiento_graficas.html", "curva_tratamientos.html"]);
+  const sections = new Set(["index.html", "lemarlab.html", "tagolab.html", "visor.html", "presentacion.html", "consultas.html", "crecimiento_graficas.html", "curva_tratamientos.html"]);
   let frame;
   let frameTrigger;
   let suspended = [];
