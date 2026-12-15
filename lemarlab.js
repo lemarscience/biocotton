@@ -26,9 +26,11 @@ let lastOutput = "";
 
 function startR() {
   enginePromise ??= (async () => {
+    get("engine-status").textContent="Descargando el motor WebR…";
     const {WebR, ChannelType} = await import(baseUrl + "webr.mjs");
     const engine = new WebR({baseUrl, channelType: ChannelType.PostMessage});
     let initializationTimeout;
+    get("engine-status").textContent="Inicializando R en el navegador…";
     try {
       await Promise.race([
         engine.init(),
@@ -37,6 +39,7 @@ function startR() {
         })
       ]);
       await engine.evalRVoid("imagenes <- character()");
+      get("engine-status").textContent="WebR listo para analizar.";
       return engine;
     } catch (error) {
       engine.close();
@@ -46,6 +49,7 @@ function startR() {
     }
   })().catch(error => {
     enginePromise = undefined;
+    get("engine-status").textContent="No se cargó WebR. Revisá la conexión y volvé a intentar; el respaldo local no se borra.";
     throw new Error("No se pudo iniciar R. Si abriste el archivo directamente, probá desde el sitio o un servidor local. " + error.message);
   });
   return enginePromise;
@@ -76,6 +80,7 @@ async function task(message, action) {
     get("download").disabled = !lastOutput;
     get("download-csv").disabled = !lastResultRecords.length;
     taskBusy = false;
+    if(typeof refreshTagoBackupButtons==="function") refreshTagoBackupButtons();
     syncSheetButtons();
     if (typeof syncTagoPlotControls === "function") syncTagoPlotControls();
     scheduleUnitPreview();
@@ -258,7 +263,8 @@ get("sheet-apply").onclick = () => task("Validando cambios de la tabla…", asyn
   const editCode = 'datos <- local({ copia <- datos;\n' + values.join('\n') + '\ncopia })';
   await engine.evalRVoid(editCode);
   ++tableRevision;
-  traceTago("Edición de celdas aplicada",editCode);
+  traceTago("Edición de celdas aplicada",editCode,{dataEdit:true});
+  await persistTagoTable(engine);
   sheetEdits.clear();
   await renderSheet(engine);
   get("sheet-status").textContent = "Cambios aplicados a la tabla de esta sesión.";
@@ -312,7 +318,8 @@ function editSheetStructure(expression, message, page = sheetPage, after) {
   task("Actualizando la tabla…", async engine => {
     try { await importTable(engine,expression,{state,page}); }
     catch (error) { get("sheet-status").textContent = error.message; throw error; }
-    traceTago(message,"datos <- "+expression);
+    traceTago(message,"datos <- "+expression,{dataEdit:true});
+    await persistTagoTable(engine);
     after?.();
     get("data-status").textContent += " · editada en sesión";
     get("sheet-status").textContent = message;
@@ -517,6 +524,7 @@ get("load").onclick = () => {
       if (get("file").files[0] !== file) return;
       await loadTable(engine, new Uint8Array(await file.arrayBuffer()), get("format").value, file.name);
     }
+    await persistTagoTable(engine);
   });
 };
 get("example").onclick = () => {
@@ -899,7 +907,45 @@ function analysisScript(response, batch, preview = false) {
     },"Interacción ± EE",nivel)
 
   }
+  reportar_balance <- function(g,campos,etiqueta) {
+    d <- unique(g[c(campos,'clave_unidad')])
+    f <- lapply(d[campos],function(x) if(is.factor(x)) x else factor(x))
+    niveles <- lapply(f,levels)
+    esperadas <- prod(as.double(lengths(niveles)))
+    n <- table(do.call(paste,c(lapply(f,as.integer),list(sep=':'))))
+    if(!length(n)) return(invisible(NULL))
+    faltan <- esperadas-length(n)
+    estado <- if(faltan==0 && diff(range(n))==0) 'Balanceado' else 'Desbalanceado'
+    msg <- sprintf('%s: %s · %d a %d unidades por celda observada · %s celdas vacías.',etiqueta,estado,min(n),max(n),format(faltan,scientific=FALSE))
+    cat(msg,'\\n'); emitir('aviso',nivel,msg)
+    if(esperadas>120) {
+      emitir('aviso',nivel,'Se resume el balance porque hay más de 120 celdas. El diagnóstico incluye todas las celdas.')
+      return(invisible(NULL))
+    }
+    rejilla <- expand.grid(niveles,KEEP.OUT.ATTRS=FALSE,stringsAsFactors=FALSE)
+    indices <- do.call(paste,c(Map(match,rejilla,niveles),list(sep=':')))
+    etiquetas <- do.call(paste,c(rejilla,list(sep=' × ')))
+    conteos <- as.integer(n[indices]); conteos[is.na(conteos)] <- 0L
+    for(i in seq_along(conteos)) emitir('balance',nivel,etiqueta,estado,etiquetas[i],conteos[i])
+  }
+  reportar_atipicos <- function(r,g,metodo) {
+    if(!length(r)||length(r)!=nrow(g)||!any(is.finite(r))) {
+      emitir('aviso',nivel,paste(metodo,'no estimable para estos datos.')); return(invisible(NULL))
+    }
+    j <- which(is.finite(r) & abs(r)>2.5)
+    msg <- sprintf('%s: %d con |residuo| > 2,5; %d por encima de 3. Revisá las filas; no se excluyó ninguna por este criterio.',metodo,length(j),sum(abs(r[j])>3))
+    cat(msg,'\\n'); emitir('aviso',nivel,msg)
+    for(i in j[order(abs(r[j]),decreasing=TRUE)]) {
+      filas <- paste(if('origen' %in% names(g)) g$origen[[i]] else g$fila[i],collapse=', ')
+      cat('Filas de la tabla ',filas,': ',format(signif(r[i],5)),'\\n',sep='')
+      emitir('atipico',nivel,metodo,filas,r[i],if(abs(r[i])>3) 3 else 2.5)
+    }
+  }
+  p_efecto <- function(t,fila,col='Pr(>F)') if(!is.null(t) && fila %in% rownames(t) && col %in% colnames(t)) as.numeric(t[fila,col]) else NA_real_
+  estado_supuesto <- function(p) if(!is.finite(p)) 'No evaluado' else if(p < ${alpha}) 'Revisar' else 'Sin señal al nivel α'
   ajuste <- function(grupo) {
+    reportar_balance(grupo,c('tratamiento' ${block ? ", 'bloque'" : ""} ${factor ? ", 'factorB'" : ""}),'Celdas del diseño')
+    ${split ? `reportar_balance(grupo,c('tratamiento' ${block ? ", 'bloque'" : ""}),'Parcelas principales')` : ''}
     grupo <- droplevels(grupo)
     for (aviso in revisar_replicas(grupo,${factor ? "TRUE" : "FALSE"})) {
       cat(aviso, "\\n"); emitir("aviso",nivel,aviso)
@@ -997,7 +1043,12 @@ function analysisScript(response, batch, preview = false) {
     pruebas <- anova(mixto,type="marginal"); print(pruebas); print(nlme::VarCorr(mixto))
     for(efecto in setdiff(rownames(pruebas),"(Intercept)"))
       emitir("mixto",nivel,traduccion(efecto),pruebas[efecto,"numDF"],pruebas[efecto,"denDF"],pruebas[efecto,"F-value"],pruebas[efecto,"p-value"],${alpha})
+    termino_principal <- ${rString(fixed==='factorB'?'factorB':fixed==='tratamiento * factorB'?'tratamiento:factorB':'tratamiento')}
+    efecto_principal <<- traduccion(termino_principal)
+    p_principal <<- p_efecto(pruebas,termino_principal,'p-value')
+    nota_homogeneidad <<- 'Dispersión por momento (descriptiva)'
     residuos <- residuals(mixto,type="normalized")
+    reportar_atipicos(residuos,grupo,'Residuo normalizado del modelo mixto')
     diagnostico_panel(fitted(mixto),residuos,"Modelo mixto · residuos normalizados")
     dx <- t(vapply(split(residuos,grupo$factorB),function(x)c(n=length(x),media=mean(x),DE=sd(x)),numeric(3)))
     cat("Dispersión de residuos normalizados por momento (descriptiva):\\n"); print(dx)
@@ -1006,6 +1057,7 @@ function analysisScript(response, batch, preview = false) {
     sh_ok <- length(residuos)>=3L && length(residuos)<=5000L && is.finite(sd(residuos)) && sd(residuos)>0
     if(sh_ok) {
       sh <- shapiro.test(residuos)
+      nota_normalidad <<- paste(estado_supuesto(sh$p.value),'(exploratorio)')
       nota_sh <- sprintf("Shapiro–Wilk exploratorio sobre residuos normalizados: W = %.4f; p = %s. No es una prueba confirmatoria con datos agrupados.",sh$statistic,format.pval(sh$p.value,digits=4))
       cat(nota_sh,"\\n"); emitir("aviso",nivel,nota_sh)
       emitir("supuesto",nivel,"Shapiro–Wilk exploratorio (residuos agrupados)","",sh$statistic,sh$p.value,${alpha})
@@ -1040,12 +1092,24 @@ function analysisScript(response, batch, preview = false) {
     for(j in seq_along(estratos)) {
       nombre <- if(names(estratos)[j] == "Error: Within") "Subparcela" else if(names(estratos)[j] == "Error: bloque") "Bloque" else "Parcela principal"
       registrar_anova(estratos[[j]][[1]],nivel,nombre)
+      if(nombre=='Subparcela') {
+        efecto_principal <<- 'Tratamiento × factor B (subparcela)'
+        p_principal <<- p_efecto(estratos[[j]][[1]],'tratamiento:factorB')
+      }
     }
     nota_split <- "Parcela principal y subparcela tienen errores distintos. Medias ± EE descriptivo por combinación. Sin letras: no se aplicó un post hoc entre estratos."
     cat(nota_split,"\\n"); emitir("aviso",nivel,nota_split)
     medias_parcela <- aggregate(y ~ unidad + bloque + tratamiento,grupo,mean)
     diagnostico_principal <- lm(y ~ ${block ? "bloque + " : ""}tratamiento,medias_parcela)
     diagnostico_subparcela <- lm(y ~ unidad + factorB + tratamiento:factorB,grupo)
+    nota_normalidad <<- nota_homogeneidad <<- 'Diagnóstico gráfico por estrato'
+    referencia_principal <- data.frame(fila=rep(NA_integer_,nrow(medias_parcela)))
+    referencia_principal$origen <- lapply(as.character(medias_parcela$unidad),function(u) {
+      idx <- which(as.character(grupo$unidad)==u)
+      if('origen' %in% names(grupo)) sort(unique(unlist(grupo$origen[idx]))) else sort(grupo$fila[idx])
+    })
+    reportar_atipicos(tryCatch(suppressWarnings(rstandard(diagnostico_principal)),error=function(e) numeric()),referencia_principal,'Residuo estandarizado de parcela principal')
+    reportar_atipicos(tryCatch(suppressWarnings(rstandard(diagnostico_subparcela)),error=function(e) numeric()),grupo,'Residuo estandarizado dentro de parcela')
     diagnostico_panel(fitted(diagnostico_principal),residuals(diagnostico_principal),"Parcela principal · medias por parcela")
     diagnostico_panel(fitted(diagnostico_subparcela),residuals(diagnostico_subparcela),"Subparcela · residuos dentro de parcela")
     for(b in levels(grupo$factorB)) {
@@ -1059,6 +1123,8 @@ function analysisScript(response, batch, preview = false) {
       if (length(unique(grupo$y)) < 2L) stop("Kruskal–Wallis requiere variación en la respuesta.")
       prueba <- kruskal.test(y ~ tratamiento, data=grupo)
       print(prueba)
+      efecto_principal <<- 'Kruskal–Wallis global'; p_principal <<- prueba$p.value
+      nota_normalidad <<- nota_homogeneidad <<- 'No aplica' 
       emitir("prueba",nivel,"Kruskal–Wallis",prueba$parameter,prueba$statistic,prueba$p.value,${alpha})
       boxplot(muestras, main=paste("Kruskal–Wallis ·", nivel), ylab=variable, col="#cae0ee")
       return(invisible(NULL))
@@ -1124,6 +1190,8 @@ function analysisScript(response, batch, preview = false) {
     cat("Observaciones:", nrow(grupo), "\\n")
     print(summary(modelo))
     tabla_anova <- anova(modelo)
+    efecto_principal <<- ${factor ? '"Tratamiento × factor B"' : '"Tratamiento"'}
+    p_principal <<- p_efecto(tabla_anova,${factor ? '"tratamiento:factorB"' : '"tratamiento"'})
     registrar_anova(tabla_anova,nivel)
     if (${factor ? 'length(unique(as.vector(table(grupo$bloque, grupo$tratamiento, grupo$factorB)))) > 1' : 'FALSE'}) {
       cat("Diseño desbalanceado: el ANOVA usa sumas de cuadrados secuenciales (tipo I).\\n")
@@ -1150,6 +1218,7 @@ function analysisScript(response, batch, preview = false) {
     interaccion_publicacion(grupo,if(length(letras_interaccion)) letras_interaccion else NULL)
     ` : ""}
     residuos <- residuals(modelo)
+    reportar_atipicos(tryCatch(suppressWarnings(rstandard(modelo)),error=function(e) numeric()),grupo,'Residuo estandarizado del ANOVA')
     diagnostico_panel(fitted(modelo),residuos)
     p_shapiro <- NA_real_
     cat("\\nSupuestos del ANOVA · alfa = ${alpha}\\n")
@@ -1179,6 +1248,8 @@ function analysisScript(response, batch, preview = false) {
       emitir("aviso",nivel,"Levene no disponible. Revisá la dispersión y el tamaño de los grupos.")
     }
 
+    nota_normalidad <<- estado_supuesto(p_shapiro)
+    nota_homogeneidad <<- estado_supuesto(if(all(lengths(muestras)>=2L)) p_levene else NA_real_)
     if(any(c(is.finite(p_shapiro) && p_shapiro<${alpha},all(lengths(muestras)>=2L) && is.finite(p_levene) && p_levene<${alpha}))) {
       advertencia <- paste("El diagnóstico detectó desviaciones. Revisá residuos, valores atípicos y el diseño; considerá una transformación justificada o un modelo que represente la varianza heterogénea.","Kruskal–Wallis solo corresponde a un factor con observaciones independientes, sin bloques ni interacción. Duncan es más liberal y LSD protegido exige un F global significativo; ninguno corrige los supuestos incumplidos.")
       cat("Advertencia:",advertencia,"\\n"); emitir("aviso",nivel,advertencia)
@@ -1220,6 +1291,9 @@ function analysisScript(response, batch, preview = false) {
   for (condicion_actual in levels(droplevels(tabla$condicion))) {
     nivel <- paste(variable, "·", condicion_actual)
     cat("\\n", nivel, "\\n", sep = "")
+    efecto_principal <- if(${method==='descriptive'?'TRUE':'FALSE'}) 'No aplica' else 'No disponible'
+    p_principal <- NA_real_
+    nota_normalidad <- nota_homogeneidad <- if(${method==='descriptive'?'TRUE':'FALSE'}) 'No aplica' else 'No evaluado'
     contexto_pendiente <- NULL
     preparado <- tabla[tabla$condicion == condicion_actual, , drop = FALSE]
     tryCatch({
@@ -1235,8 +1309,20 @@ function analysisScript(response, batch, preview = false) {
       cat("Análisis no disponible:", conditionMessage(error), "\\n",nota_sin_ajuste,"\\n")
       emitir("aviso",nivel,conditionMessage(error))
       emitir("aviso",nivel,nota_sin_ajuste)
+      efecto_principal <<- 'Sin resultado válido'; p_principal <<- NA_real_
+      nota_normalidad <<- nota_homogeneidad <<- 'No evaluado'
     })
+    if(${batch?'TRUE':'FALSE'}) {
+      nombre_modelo <- ${rString(get('method').selectedOptions[0]?.textContent.trim()||method)}
+      escala_modelo <- ${rString(transformation ? transformation[0] : 'Escala original')}
+      cat('Resumen: ',variable,' · ',nombre_modelo,' · ',escala_modelo,' · ',efecto_principal,
+        ' (p = ',if(is.finite(p_principal)) format.pval(p_principal,digits=4) else '—',') · normalidad: ',nota_normalidad,
+        ' · homogeneidad: ',nota_homogeneidad,'\\n',sep='')
+      emitir('consolidado',nivel,variable,nombre_modelo,escala_modelo,efecto_principal,p_principal,nota_normalidad,nota_homogeneidad)
+    }
   }
+  if(!nrow(tabla) && ${batch?'TRUE':'FALSE'})
+    emitir('consolidado',nivel,variable,${rString(get('method').selectedOptions[0]?.textContent.trim()||method)},${rString(transformation ? transformation[0] : 'Escala original')},'Sin datos completos',NA_real_,'No evaluado','No evaluado')
   auditoria <- c(
     "n total cargado (filas)"=nrow(datos),
     "Filas excluidas por NA o campos vacíos"=sum(ausentes),
@@ -1616,16 +1702,24 @@ function renderSummary(records) {
   const groups = new Map();
   const audits = new Map();
   for (const [type,level,...values] of records) {
+    if(type==="consolidado")continue;
     if(type==="auditoria"){
       if(!audits.has(level))audits.set(level,[]);
       audits.get(level).push(values);
       continue;
     }
-    if (!groups.has(level)) groups.set(level, {anova:[], mixto:[], prueba:[], supuesto:[], aviso:[], descriptivo:[], media:[], grafico:[]});
+    if (!groups.has(level)) groups.set(level, {anova:[], mixto:[], prueba:[], supuesto:[], aviso:[], descriptivo:[], media:[], grafico:[], balance:[], atipico:[]});
     groups.get(level)[type]?.push(values);
   }
   const number = value => value && Number.isFinite(Number(value)) ? formatResult.format(value) : "—";
   const meanSD = (mean, sd) => number(mean) + " ± " + number(sd);
+  const compact=records.filter(row=>row[0]==="consolidado");
+  if(compact.length){
+    const t=resultTable(["Variable","Análisis/estrato","Modelo","Transformación","Efecto principal","p","Normalidad","Homogeneidad"],
+      compact.map(r=>[r[2],r[1],r[3],r[4],r[5],number(r[6]),r[7],r[8]]));
+    t.createCaption().textContent="Resumen de variables respuesta";
+    const wrap=document.createElement("div"); wrap.style.overflowX="auto"; wrap.append(t); output.append(wrap);
+  }
   const auditCount = new Intl.NumberFormat("es-AR",{maximumFractionDigits:0});
   for(const [level,rows] of audits){
     const table=resultTable(["Indicador","Cantidad"],rows.map(([label,count])=>[label,auditCount.format(Number(count))]));
@@ -1638,6 +1732,15 @@ function renderSummary(records) {
     const title = document.createElement("h3");
     title.textContent = level;
     section.append(title);
+    for(const [data,headers,caption] of [
+      [group.balance, ["Nivel del diseño","Estado","Celda","Unidades"], "Balance de unidades por celda"],
+      [group.atipico.map(r=>[r[0],r[1],number(r[2]),number(r[3])]), ["Diagnóstico","Filas de la tabla","Residuo","Umbral superado"], "Posibles valores atípicos (sin excluir)"]
+    ]) {
+      if(!data.length) continue;
+      const detail=document.createElement("details"), summary=document.createElement("summary"), wrap=document.createElement("div");
+      summary.textContent=caption; wrap.style.overflowX="auto"; wrap.append(resultTable(headers,data));
+      detail.append(summary,wrap);section.append(detail);
+    }
     if (group.descriptivo.length) {
       const table = resultTable(["Grupo","n","Media ± DE"], group.descriptivo.map(
         ([name,n,mean,sd]) => [name,number(n),meanSD(mean,sd)]
@@ -1697,7 +1800,7 @@ function renderSummary(records) {
   }
 }
 
-async function evaluate(engine, script, installPosthoc = false, installPlots = false, signature = null) {
+async function evaluate(engine, script, installPosthoc = false, installPlots = false, signature = null, modelMeta = null) {
   if (installPosthoc && !(await engine.evalRBoolean('requireNamespace("agricolae", quietly = TRUE)'))) {
     get("status").textContent = "Preparando las pruebas de comparación de medias…";
     await engine.installPackages(["agricolae"]);
@@ -1720,7 +1823,7 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
   const shelter = await new engine.Shelter();
   try {
     const capture = await shelter.captureR(script, {withAutoprint: true, captureGraphics: true});
-    traceTago(installPlots?"Análisis guiado":"Código R ejecutado",script);
+    traceTago(signature!==null?"Análisis guiado":"Código R ejecutado",script,{meta:modelMeta});
     const lines = capture.output.map(item => typeof item.data === "string" ? item.data : "").filter(Boolean).join("\n").split(/\r?\n/);
     const records = [];
     lastOutput = lines.filter(line => {
@@ -1797,6 +1900,18 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
 function buildGuidedScript(responses) {
   return [".tagolab_contextos <- list()\n.tagolab_fuente_graficos <- datos",...responses.map(response => analysisScript(response,responses.length > 1))].join("\n\n");
 }
+let lastGeneratedGuided=null;
+function syncRCodeOrigin(){
+  const editor=get("code"), status=get("code-origin");
+  const manual=editor.value!==(lastGeneratedGuided??editor.defaultValue);
+  status.classList.toggle("lab-warning",manual);
+  status.textContent=manual?"Código R modificado manualmente. «Ejecutar código» usa este texto, no los selectores del análisis guiado."
+    :lastGeneratedGuided?"Código generado por el análisis guiado; sin ediciones manuales."
+      :"Editor de R: todavía no se generó código desde un análisis guiado.";
+}
+get("code").addEventListener("input",syncRCodeOrigin);
+syncRCodeOrigin();
+
 function selectedTagoResponses() {
   return [...new Set([get("response").value,...Array.from(get("batch").querySelectorAll(":checked"), input => input.value)])].map(Number);
 }
@@ -1809,12 +1924,14 @@ get("form").onsubmit = event => {
     await reviewModelInputs(engine,responses);
     invalidateTagoPlot();
     const script = buildGuidedScript(responses);
+    lastGeneratedGuided=script;
     get("code").value = script;
+    syncRCodeOrigin();
     if (get("method").value === "repeated" && !await engine.evalRBoolean('requireNamespace("nlme",quietly=TRUE)')) {
       get("status").textContent = "Preparando el paquete para modelos mixtos…";
       await engine.installPackages(["nlme"]);
     }
-    await evaluate(engine, script, ["duncan","tukey","lsd","factorial"].includes(get("method").value), true, guidedTagoSignature());
+    await evaluate(engine, script, ["duncan","tukey","lsd","factorial"].includes(get("method").value), true, guidedTagoSignature(), describeGuidedTagoModel(responses));
   });
 };
 get("run-code").onclick = () => {
@@ -1826,7 +1943,7 @@ get("run-code").onclick = () => {
       if (currentTable && script===buildGuidedScript(selectedTagoResponses())) signature=guidedTagoSignature();
     } catch { /* El código manual no depende de la configuración guiada. */ }
     invalidateTagoPlot();
-    await evaluate(engine,script,false,false,signature);
+    await evaluate(engine,script,false,false,signature,signature!==null?describeGuidedTagoModel(selectedTagoResponses()):["Origen: editor manual; el modelo es el definido en este bloque de código."]);
   });
 };
 get("image-example").onclick = () => {
@@ -1860,11 +1977,33 @@ function downloadBlob(name, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 get("download").onclick = () => download("tagolab-resultados.txt", lastOutput);
+function describeGuidedTagoModel(ids){
+  const method=get("method").value;
+  const label=id=>get(id).selectedOptions[0]?.textContent?.trim()||"sin elegir";
+  const field=id=>tableColumns[Number(get(id).value)-1];
+  const special=["split","repeated"].includes(method), block=field("block"), factor=field("factor"), treatment=field("treatment")||"Tratamiento";
+  const unitMode=get("unit-mode").value;
+  const unit=special?field("plot-id"):["row","column"].includes(unitMode)?field("unit-column"):undefined;
+  const ag=!!unit&&(special||["row","column"].includes(unitMode))&&get("unit-aggregate").checked;
+  const factors=({interaction:treatment+" × "+factor,additive:treatment+" + "+factor,time:factor,treatment})[get("fixed-effects").value]||treatment+" × "+factor;
+  let rhs=[block,treatment].filter(Boolean).join(" + ");
+  if(method==="factorial")rhs=[block,treatment+" × "+factor].filter(Boolean).join(" + ");
+  if(method==="repeated")rhs=[block,factors,"intercepto aleatorio: "+unit+(block?" dentro de "+block:"")].filter(Boolean).join(" + ");
+  if(method==="split")rhs=treatment+" × "+factor+" + Error("+(block?block+"/":"")+unit+")";
+  if(method==="kruskal")rhs=treatment+" (Kruskal–Wallis)";
+  if(method==="descriptive")rhs="estadística descriptiva, sin ajuste inferencial";
+  return ["Fecha y hora de la sesión: "+new Date().toISOString(),
+    "Diseño: "+label("method"),"Respuesta(s): "+ids.map(id=>tableColumns[id-1]).join(", "),
+    "Estructura: respuesta ~ "+rhs,
+    "Bloque: "+(block||"sin bloque"),"Unidad: "+(unit||label("unit-mode")),
+    "Separar por: "+label("stratum"),"Promedio de submuestras: "+(ag?"sí":"no"),
+    "Transformación: "+label("transform"),"α: "+get("alpha").value];
+}
+
 async function prepareCurrentTagoPlan(engine) {
   if (!currentTable) return null;
   const ids = selectedTagoResponses();
   if (!ids.length || ids.some(id=>!Number.isSafeInteger(id)||id<1||id>tableColumns.length)) return {note:"La configuración guiada actual está incompleta (falta la respuesta)."};
-  const label = id => get(id).selectedOptions[0]?.textContent?.trim() || "sin elegir";
   if(tagoTrace.steps.some(step=>step.kind==="Análisis guiado"||step.kind==="Código R ejecutado"))
     return {note:"Se reproducen los análisis y gráficos que se ejecutaron. Los cambios guiados o visuales pendientes no se ejecutan automáticamente."};
   try {
@@ -1874,20 +2013,18 @@ async function prepareCurrentTagoPlan(engine) {
       await engine.destroy(value);
     }
     const method=get("method").value;
-    const meta=["Diseño: "+label("method"),"Respuesta(s): "+ids.map(id=>tableColumns[id-1]).join(", "),
-      "Bloque: "+label("block"),"Tratamiento: "+label("treatment"),
-      "Unidad: "+(["split","repeated"].includes(method)?label("plot-id"):label("unit-mode")+(get("unit-column").value?" / "+label("unit-column"):"")),
-      "Segundo factor / momento: "+label("factor"),"Estrato: "+label("stratum"),
-      "Promedio de submuestras: "+(get("unit-aggregate").checked?"sí":"no"),
-      "Transformación: "+label("transform"),"SVG: "+(get("svg-plots").checked?"solicitado":"no solicitado")];
-    if(method==="repeated") meta.push("Efectos fijos: "+label("fixed-effects"));
+    const meta=describeGuidedTagoModel(ids);
     return {code:script,meta,required:[...(["duncan","tukey","lsd","factorial"].includes(method)?["agricolae"]:[]),...(method==="repeated"?["nlme"]:[])]};
   } catch(error) { return {note:"No se añadió un ajuste nuevo con la configuración actual: "+error.message}; }
 }
 get("download-code").onclick = () => {
   if (sheetEdits.size) { get("status").textContent = "Aplicá o descartá los cambios pendientes antes de exportar el .R."; return; }
-  if (!currentTable && !tagoTrace.steps.length) { download("tagolab-analisis.R",get("code").value); return; }
   task("Preparando el archivo para R de escritorio…", async engine => {
+    if(!currentTable&&!tagoTrace.steps.length){
+      const version=await engine.evalRString("R.version.string");
+      download("tagolab-analisis.R","# TagoLab™ | Guion R en UTF-8\n# Exportado (UTC): "+new Date().toISOString()+"\n# R.version.string en la web: "+version+"\n# Editor sin análisis guiado ejecutado.\n"+get("code").value);
+      return;
+    }
     const plan=await prepareCurrentTagoPlan(engine);
     download("tagolab-analisis.R",await buildTagoRepro(engine,currentTable,get("code").value,plan));
   });

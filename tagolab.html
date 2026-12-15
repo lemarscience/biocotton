@@ -86,6 +86,11 @@
   <label id="lab-format-field">Formato del CSV <select id="lab-format"><option value="comma">Coma · decimal con punto</option><option value="semicolon">Punto y coma · decimal con coma</option><option value="semicolon-dot">Punto y coma · decimal con punto</option><option value="comma-comma">Coma · decimal con coma (valores entre comillas)</option></select></label>
   <div class="lab-buttons"><button id="lab-load" type="button">Cargar tabla</button><button id="lab-example" type="button">Probar con datos de ejemplo</button></div>
   <p id="lab-data-status">Esperando una tabla. La primera fila debe contener los encabezados.</p>
+  <details class="lab-help"><summary>Respaldo de la tabla en este navegador</summary>
+   <p>Se guarda la última tabla importada o con cambios aplicados. No se guardan imágenes, código ni resultados. No es una copia en la nube.</p>
+   <p id="lab-backup-status" role="status"></p>
+   <div class="lab-buttons"><button id="lab-backup-restore" type="button" hidden>Recuperar tabla</button><button id="lab-backup-remove" type="button" hidden>Borrar respaldo local</button></div>
+  </details>
   </div>
   <details class="lab-sheet-preview" id="lab-sheet-preview" hidden>
    <summary>Ver y editar tabla</summary>
@@ -196,11 +201,12 @@ title("Imagen adjunta")</pre>
   <details class="lab-code-panel"><summary>Editor de código R</summary>
    <label>Script de la sesión <textarea id="lab-code" rows="8" spellcheck="false">if (exists("datos")) print(head(datos))
 print(imagenes)</textarea></label>
-   <p>Ejecutar código usa lo que está escrito acá; los selectores de arriba configuran el análisis guiado.</p>
+   <p id="lab-code-origin" role="status"></p>
    <div class="lab-buttons"><button id="lab-run-code" type="button">Ejecutar código</button><button id="lab-download-code" type="button" title="Descarga el script reproducible con la carga, las ediciones y la configuración del análisis">Descargar .R para R de escritorio</button></div>
   </details>
   <progress id="lab-progress" aria-label="R está trabajando" hidden></progress>
-  <p id="lab-status" role="status">R se inicia al usar el laboratorio por primera vez.</p>
+  <p id="lab-engine-status" role="status">WebR se inicia al usar el laboratorio por primera vez.</p>
+   <p id="lab-status" role="status"></p>
  </section>
  <section class="lab-card lab-results" aria-labelledby="lab-results">
   <div class="lab-result-title"><h2 id="lab-results">Resultados</h2><div class="lab-buttons"><button id="lab-download" type="button" title="Descarga la salida completa de R, incluidas notas y advertencias" disabled>Descargar TXT</button><button id="lab-download-csv" type="button" title="Descarga tablas de resultados individuales para Excel o Calc" aria-controls="lab-result-csv-menu" aria-expanded="false" disabled>Descargar tablas de resultados (CSV)</button></div></div>
@@ -228,6 +234,9 @@ print(imagenes)</textarea></label>
     <label id="lab-plot-fit-field">Mostrar tendencia <select id="lab-plot-fit"><option value="none">Ninguna</option><option value="linear">Lineal</option><option value="smooth">Curva suave (LOESS)</option></select></label>
     <label id="lab-plot-measure-field">Mostrar <select id="lab-plot-measure"><option value="count">Conteo</option><option value="percent">Porcentaje</option></select></label>
     <label>Paleta <select id="lab-plot-palette"><option value="classic">Clásica</option><option value="viridis">Viridis (accesible)</option><option value="soft">Tonos suaves</option><option value="gray">Escala de grises</option></select></label>
+    <label id="lab-plot-legend-field">Leyenda <select id="lab-plot-legend"><option value="auto">Automática</option><option value="topright">Arriba a la derecha</option><option value="topleft">Arriba a la izquierda</option><option value="bottomright">Abajo a la derecha</option><option value="bottomleft">Abajo a la izquierda</option><option value="none">Oculta</option></select></label>
+    <label id="lab-plot-order-field">Orden de categorías <select id="lab-plot-order"><option value="analysis">Del análisis</option><option value="appearance">De aparición en la tabla</option><option value="alphabetical">Alfabético</option></select></label>
+    <label>Escala de texto <select id="lab-plot-text-scale"><option value="0.85">85 %</option><option value="1" selected>100 %</option><option value="1.15">115 %</option><option value="1.3">130 %</option></select></label>
     <label class="lab-plot-custom-title">Título <input id="lab-plot-title" type="text" maxlength="140" placeholder="Automático"></label>
     <label>Etiqueta del eje X <input id="lab-plot-x" type="text" maxlength="100" placeholder="Automática"></label>
     <label>Etiqueta del eje Y <input id="lab-plot-y" type="text" maxlength="100" placeholder="Automática"></label>
@@ -256,9 +265,10 @@ print(imagenes)</textarea></label>
 <script src="navegacion.js?v=7"></script>
 <script src="pie-institucional.js?v=2"></script>
 <script src="tagolab-entrada.js" defer></script>
-<script src="tagolab-repro.js?v=6-auditoria" defer></script>
-<script src="lemarlab.js?v=22-auditoria" defer></script>
-<script src="tagolab-catalogo.js?v=2" defer></script>
-<script src="tagolab-graficos.js?v=5-auditoria" defer></script>
+<script src="tagolab-repro.js?v=7-trazabilidad" defer></script>
+<script src="lemarlab.js?v=23-trazabilidad" defer></script>
+<script src="tagolab-catalogo.js?v=3-editorial" defer></script>
+<script src="tagolab-graficos.js?v=6-editorial" defer></script>
+<script src="tagolab-sesion.js?v=1" defer></script>
 <script src="regreso-pv.js?v=1" defer></script></body>
 </html>

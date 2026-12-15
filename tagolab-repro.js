@@ -8,9 +8,12 @@ const resultSchemas={
  supuesto:['Análisis/estrato','Prueba','gl','Estadístico','p','Alfa'],
  prueba:['Análisis/estrato','Prueba o efecto','gl','Estadístico','p','Alfa'],
  descriptivo:['Análisis/estrato','Grupo','n','Media','DE'],
- auditoria:['Variable y alcance','Indicador','Cantidad']
+ auditoria:['Variable y alcance','Indicador','Cantidad'],
+ balance:['Análisis/estrato','Nivel del diseño','Estado','Celda','Unidades'],
+ atipico:['Análisis/estrato','Diagnóstico','Filas de tabla','Residuo','Umbral'],
+ consolidado:['Análisis/estrato','Variable','Modelo','Transformación','Efecto principal','p','Normalidad','Homogeneidad']
 };
-const resultNumeric={anova:[2,3,4,5,6,7],mixto:[2,3,4,5,6],media:[2,6,7,8,9,10,11,12],supuesto:[2,3,4,5],prueba:[2,3,4,5],descriptivo:[2,3,4],auditoria:[2]};
+const resultNumeric={anova:[2,3,4,5,6,7],mixto:[2,3,4,5,6],media:[2,6,7,8,9,10,11,12],supuesto:[2,3,4,5],prueba:[2,3,4,5],descriptivo:[2,3,4],auditoria:[2],balance:[4],atipico:[3,4],consolidado:[5]};
 let resultCsvFormat='semicolon';
 function resultCsv(type,records,format='semicolon') {
  const numeric=resultNumeric[type], head=resultSchemas[type], decimalComma=format!=='comma';
@@ -31,7 +34,7 @@ function setResultDownloads(records) {
  label.textContent='Formato del CSV (último análisis ejecutado)';
  format.append(new Option('Excel (Argentina): punto y coma, decimal con coma','semicolon'),new Option('Estándar: coma, decimal con punto','comma'));
  format.value=resultCsvFormat;format.addEventListener('change',()=>{resultCsvFormat=format.value;});label.append(format);wrap.append(label);
- for(const [type,title] of [['auditoria','CSV de auditoría de datos'],['anova','CSV de ANOVA'],['mixto','CSV de efectos fijos'],['media','CSV de medias y letras'],['supuesto','CSV de supuestos'],['prueba','CSV de pruebas'],['descriptivo','CSV de descriptivos']]) {
+ for(const [type,title] of [['auditoria','CSV de auditoría de datos'],['consolidado','CSV del resumen multivariable'],['balance','CSV de balance por celda'],['atipico','CSV de posibles atípicos'],['anova','CSV de ANOVA'],['mixto','CSV de efectos fijos'],['media','CSV de medias y letras'],['supuesto','CSV de supuestos'],['prueba','CSV de pruebas'],['descriptivo','CSV de descriptivos']]) {
   if(!lastResultRecords.some(r=>r[0]===type))continue;
   const option=document.createElement('button');option.type='button';option.textContent=title;
   option.onclick=()=>downloadBlob('tagolab-'+type+'.csv',new Blob([resultCsv(type,lastResultRecords,resultCsvFormat)],{type:'text/csv;charset=utf-8'}));wrap.append(option);
@@ -46,8 +49,8 @@ async function startTagoTrace(engine,source) {
   await engine.evalRVoid(".tagolab_importada <- datos");
   tagoTrace={source,steps:[]};
 }
-function traceTago(kind,code) {
-  if(code.trim())tagoTrace.steps.push({kind,code});
+function traceTago(kind,code,info={}) {
+  if(code.trim())tagoTrace.steps.push({kind,code,...info,at:new Date().toISOString()});
 }
 function rDump(engine,expr) {
   return engine.evalRString('paste(capture.output(dput('+expr+',control=c("keepNA","keepInteger","niceNames","showAttributes","hexNumeric"))),collapse=intToUtf8(10L))');
@@ -55,9 +58,13 @@ function rDump(engine,expr) {
 async function buildTagoRepro(engine,hasTable,draft,plan=null) {
   const {source}=tagoTrace, steps=[...tagoTrace.steps];
   if(plan?.code) steps.push({kind:"Configuración guiada actual (no ejecutada en la web)",code:plan.code,meta:plan.meta});
-  const applied=steps.filter(s=>s.kind!=="Análisis guiado"&&s.kind!=="Código R ejecutado"&&s.kind!=="Gráfico personalizado"&&!s.meta).length;
+  const applied=steps.filter(s=>s.dataEdit===true).length+(tagoTrace.restoredEdits||0);
+  const lastModel=steps.findLast(step=>step.kind==="Análisis guiado"||step.kind==="Código R ejecutado");
+  const lastPlot=steps.findLast(step=>step.kind==="Gráfico personalizado");
+  const cleanComment = value => String(value).replace(/[\r\n\u2028\u2029]/g," ");
   const lines=[
     "# TagoLab™ | Guion reproducible en UTF-8",
+    "# Exportado (UTC): "+new Date().toISOString(),
     "# Rscript tagolab-analisis.R [ruta/al/archivo-original]",
     "# El script contiene una copia de los datos importados; revisala antes de compartirlo.",
     "# El código manual puede requerir archivos, paquetes o semillas adicionales."
@@ -69,7 +76,11 @@ async function buildTagoRepro(engine,hasTable,draft,plan=null) {
   const vec=candidates.length?"c("+candidates.map(rq).join(",")+")":"character()";
   const rv=await engine.evalRString("R.version.string");
   const refs=await engine.evalRString('paste(vapply('+vec+',function(p) if(requireNamespace(p,quietly=TRUE)) paste(p,as.character(utils::packageVersion(p))) else "", ""),collapse=" | ")');
-  lines.push("# Web: "+rv,"# Paquetes disponibles en la sesión: "+(refs||"ninguno adicional"),"# Operaciones de edición aplicadas: "+applied,
+  lines.push("# R.version.string en la web: "+rv,
+    "# Fuente de datos: "+cleanComment(source?.kind==="backup"?"tabla aplicada recuperada de un respaldo local"+(source.restoredAt?" del "+source.restoredAt:""):source?.file||source?.kind||"sin tabla importada"),
+    "# Último modelo ejecutado: "+(lastModel?.kind||"ninguno"),
+    ...(lastModel?.meta||[]).map(value=>"#   "+cleanComment(value)),
+    "# Último gráfico personalizado: "+(lastPlot?"incluido en el último paso de gráfico"+(lastPlot.at?" ("+lastPlot.at+")":""):"no generado"),"# Paquetes disponibles en la sesión: "+(refs||"ninguno adicional"),"# Operaciones de edición aplicadas: "+applied,
     'options(encoding="UTF-8")',"archivo_original <- if(length(commandArgs(TRUE))) commandArgs(TRUE)[1L] else "+rq(source?.file||""),
     "imagenes <- character()",'.tagolab_repro_dir <- "TagoLab-salidas"',"dir.create(.tagolab_repro_dir,showWarnings=FALSE,recursive=TRUE)",".tagolab_csv_coma <- "+(resultCsvFormat==="comma"?"TRUE":"FALSE"));
   const available=candidates.filter(p=>(plan?.required??[]).includes(p)||refs.split(" | ").some(v=>v.startsWith(p+" ")));
@@ -79,7 +90,7 @@ async function buildTagoRepro(engine,hasTable,draft,plan=null) {
   if(hasTable) {
     const initial=await rDump(engine,source?".tagolab_importada":"datos");
     lines.push("# 1. Carga de la tabla original; se incorpora una copia de respaldo.",".tagolab_copia <- "+initial);
-    if(source&&source.kind!=="example") {
+    if(source&&["csv","excel"].includes(source.kind)) {
       const notes=source.kind==="csv"?("CSV · separador "+(source.format.startsWith("semicolon")?"punto y coma":"coma")+"; decimal "+(["semicolon","comma-comma"].includes(source.format)?"coma":"punto")):"Excel · hoja "+rq(source.sheet);
       lines.push("# "+notes.replace(/[\r\n\u2028\u2029]/g," "),"datos <- if(nzchar(archivo_original) && file.exists(archivo_original)){",
         "  .tagolab_leida <- tryCatch("+source.expression+",error=function(e) NULL)",
@@ -116,7 +127,6 @@ async function buildTagoRepro(engine,hasTable,draft,plan=null) {
   }
   writeLines(salida[!grepl("^@@tagolab[|]",salida)],file.path(.tagolab_repro_dir,sprintf("paso-%02d-salida.txt",indice)),useBytes=TRUE)
 }`);
-  const cleanComment = value => String(value).replace(/[\r\n\u2028\u2029]/g," ");
   if(plan?.note) lines.push("# "+cleanComment(plan.note));
   lines.push("# 2. Ediciones, análisis y gráficos en orden de ejecución.",
     'grDevices::pdf(file.path(.tagolab_repro_dir,"graficos-R.pdf"),width=9,height=6,onefile=TRUE)',
@@ -124,8 +134,8 @@ async function buildTagoRepro(engine,hasTable,draft,plan=null) {
   for(const [i,s] of steps.entries()) {
     const kind=s.kind.replace(/[\r\n\u2028\u2029]/g," ");
     let code=s.code;
-    const guided=s.kind==="Análisis guiado"||!!s.meta;
-    lines.push("# Paso "+(i+1)+": "+kind);
+    const guided=s.kind==="Análisis guiado"||s.kind==="Configuración guiada actual (no ejecutada en la web)";
+    lines.push("# Paso "+(i+1)+": "+kind+(s.at?" · "+s.at:""));
     if(s.meta) lines.push(...s.meta.map(value=>"# "+cleanComment(value)));
     if(guided) {
       code=code.replaceAll('tempfile(fileext=".svg")','tempfile(pattern="grafico-",tmpdir=.tagolab_repro_dir,fileext=".svg")')
