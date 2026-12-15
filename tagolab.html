@@ -43,7 +43,7 @@
 <link rel="stylesheet" href="pie-institucional.css?v=1">
 <link rel="stylesheet" href="lemarlab.css?v=23-graficos">
 <link rel="stylesheet" href="tagolab-entrada.css?v=3">
-<link rel="stylesheet" href="tagolab-guia.css?v=8-rostro">
+<link rel="stylesheet" href="tagolab-guia.css?v=11-inicio">
 <style>.lab-plot-inactive{opacity:.58} #lab-plot-provenance:empty{display:none} #lab-plot-provenance{font-weight:600}</style>
 </head>
 <body class="lab">
@@ -209,7 +209,7 @@ title("Imagen adjunta")</pre>
    <label>Script de la sesión <textarea id="lab-code" rows="8" spellcheck="false">if (exists("datos")) print(head(datos))
 print(imagenes)</textarea></label>
    <p id="lab-code-origin" role="status"></p>
-   <div class="lab-buttons"><button id="lab-run-code" type="button">Ejecutar código</button><button id="lab-download-code" type="button" title="Descarga el script reproducible con la carga, las ediciones y la configuración del análisis">Descargar .R para R de escritorio</button></div>
+   <div class="lab-buttons"><button id="lab-run-code" type="button">Ejecutar código</button><button id="lab-download-code" type="button" title="Descarga los datos y el historial reproducible de los análisis y gráficos ejecutados; no ejecuta cambios pendientes">Descargar .R para R de escritorio</button></div>
   </details>
   <progress id="lab-progress" aria-label="R está trabajando" hidden></progress>
   <p id="lab-engine-status" role="status">WebR se inicia al usar el laboratorio por primera vez.</p>
@@ -269,20 +269,27 @@ print(imagenes)</textarea></label>
   <details id="lab-console"><summary>Salida completa de R</summary><pre id="lab-output" tabindex="0">Los resultados aparecen aquí.</pre></details>
  </section>
 </main>
+<aside id="tago-guide-boot" class="tago-guide tago-guide-boot" aria-label="Tago, guía de TagoLab">
+ <details class="tago-guide-boot-card">
+  <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19C2 11 8 5 20 4c0 10-5 16-14 15m-1 1c3-4 7-7 12-11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  <strong>Tago · Guía de análisis</strong><small>Primero, cargá tu tabla.</small></summary>
+  <ol><li>Cargá y revisá los datos.</li><li>Elegí la unidad experimental y el diseño.</li><li>Revisá las opciones y verificá el modelo.</li><li>Ejecutá en R y leé los resultados.</li><li>Personalizá el gráfico y exportá.</li></ol>
+ </details>
+</aside>
 <script src="navegacion.js?v=7"></script>
 <script src="pie-institucional.js?v=2"></script>
 <script src="tagolab-entrada.js" defer></script>
 <script src="tagolab-repro.js?v=7-trazabilidad" defer></script>
-<script src="lemarlab.js?v=25-guia" defer></script>
+<script src="lemarlab.js?v=26-resultados" defer></script>
 <script src="tagolab-catalogo.js?v=3-editorial" defer></script>
-<script src="tagolab-graficos.js?v=6-editorial" defer></script>
+<script src="tagolab-graficos.js?v=7-vigencia" defer></script>
 <script src="tagolab-sesion.js?v=1" defer></script>
 <script src="tago-audio.js?v=3" defer></script>
 <script src="tagolab-tago-mesh.js?v=1" defer></script>
 <script src="tagolab-tago-voz.js?v=2" defer></script>
 <script src="tagolab-tago-gestos.js?v=1" defer></script>
-<script src="tagolab-tago-3d.js?v=5" defer></script>
+<script src="tagolab-tago-3d.js?v=6" defer></script>
 <script src="tagolab-tago-intro.js?v=1" defer></script>
-<script src="tagolab-guia.js?v=10-cuaderno" defer></script>
+<script src="tagolab-guia.js?v=11-inicio" defer></script>
 <script src="regreso-pv.js?v=1" defer></script></body>
 </html>

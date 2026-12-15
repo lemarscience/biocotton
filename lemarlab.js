@@ -23,6 +23,52 @@ const sheetSize = 20, sheetEdits = new Map();
 let imagePaths = [];
 let previews = [];
 let lastOutput = "";
+// The visible result/export belongs to the last execution, not an unexecuted draft.
+let tagoResultSnapshot = null;
+const tagoResultFreshness = document.createElement("p");
+tagoResultFreshness.id = "lab-result-freshness";
+tagoResultFreshness.className = "lab-warning";
+tagoResultFreshness.setAttribute("role","status");
+tagoResultFreshness.hidden = true;
+get("results-empty").before(tagoResultFreshness);
+
+function tagoResultStaleness() {
+  const snapshot=tagoResultSnapshot;
+  if(!snapshot)return "";
+  if(sheetEdits.size)return "Hay cambios de tabla sin aplicar. Aplicalos y volvé a ejecutar, o descartalos para recuperar los resultados.";
+  if(snapshot.revision!==tableRevision)return "Cambió la tabla. Volvé a ejecutar para ver y descargar los resultados.";
+  if(snapshot.signature!==null&&snapshot.signature!==guidedTagoSignature())return "Cambió la configuración del análisis. Volvé a ejecutar en R o restaurá la configuración que usaste.";
+  if(snapshot.editor!==null&&snapshot.editor!==get("code").value)return "Cambió el código R. Ejecutalo de nuevo o restaurá el código que usaste.";
+  return "";
+}
+function syncTagoResultFreshness() {
+  const note=tagoResultStaleness(),stale=!!note;
+  if(tagoResultFreshness.textContent!==note)tagoResultFreshness.textContent=note;
+  tagoResultFreshness.hidden=!stale;
+  for(const id of ["tables","graphics","more-plots","console"]){
+    get(id).inert=stale;
+    get(id).style.display=stale?"none":"";
+  }
+  get("download").disabled=taskBusy||stale||!lastOutput;
+  get("download-csv").disabled=taskBusy||stale||!lastResultRecords.length;
+  get("result-csv-menu").inert=stale;
+  if(stale){
+    get("result-csv-menu").hidden=true;
+    get("download-csv").setAttribute("aria-expanded","false");
+  }
+}
+function discardTagoResults() {
+  tagoResultSnapshot=null;
+  lastOutput="";
+  setResultDownloads([]);
+  get("results-empty").hidden=false;
+  for(const id of ["tables","graphics","more-plots"])get(id).hidden=true;
+  for(const id of ["summary","plot-feature","plots"])get(id).replaceChildren();
+  get("plot-count").textContent="";
+  get("console").open=false;
+  get("output").textContent="Los resultados aparecen aquí.";
+  syncTagoResultFreshness();
+}
 
 function startR() {
   enginePromise ??= (async () => {
@@ -77,9 +123,8 @@ async function task(message, action) {
     controls.forEach((control, index) => { control.disabled = disabled[index]; });
     run.disabled = !currentTable || !get("response").options.length || sheetEdits.size > 0;
     syncSheetButtons();
-    get("download").disabled = !lastOutput;
-    get("download-csv").disabled = !lastResultRecords.length;
     taskBusy = false;
+    syncTagoResultFreshness();
     if(typeof refreshTagoBackupButtons==="function") refreshTagoBackupButtons();
     syncSheetButtons();
     if (typeof syncTagoPlotControls === "function") syncTagoPlotControls();
@@ -158,7 +203,10 @@ async function importTable(engine, expression, structure) {
   if (structure) restoreSheetAnalysis(structure.state);
   currentTable = true;
   ++tableRevision;
-  if(!structure && typeof invalidateTagoPlot === "function") invalidateTagoPlot();
+  if(!structure){
+    discardTagoResults();
+    if(typeof invalidateTagoPlot === "function")invalidateTagoPlot();
+  }
   get("data-status").textContent = metadata[0] + " filas · " + count + " columnas";
   get("sheet-preview").hidden = false;
   get("sheet-status").textContent = "";
@@ -177,6 +225,7 @@ function syncSheetButtons() {
   if (get("sheet-pending").textContent !== message) get("sheet-pending").textContent = message;
   get("sheet-pending").hidden = !message;
   syncStructureButtons();
+  syncTagoResultFreshness();
 }
 
 async function renderSheet(engine) {
@@ -1399,6 +1448,7 @@ function renderAnalysisReview() {
 }
 function refreshGuidedReview() {
   renderAnalysisReview();
+  syncTagoResultFreshness();
   if(typeof syncTagoPlotControls==="function")syncTagoPlotControls();
 }
 get("form").addEventListener("change",refreshGuidedReview);
@@ -1811,7 +1861,7 @@ function renderSummary(records) {
   }
 }
 
-async function evaluate(engine, script, installPosthoc = false, installPlots = false, signature = null, modelMeta = null) {
+async function evaluate(engine, script, installPosthoc = false, installPlots = false, signature = null, modelMeta = null, fromEditor = false) {
   if (installPosthoc && !(await engine.evalRBoolean('requireNamespace("agricolae", quietly = TRUE)'))) {
     get("status").textContent = "Preparando las pruebas de comparación de medias…";
     await engine.installPackages(["agricolae"]);
@@ -1865,6 +1915,7 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
     const statisticalRecords=records.filter(row=>row[0]!=="contexto");
     renderSummary(statisticalRecords);
     setResultDownloads(statisticalRecords);
+    tagoResultSnapshot={revision:tableRevision,signature,editor:fromEditor&&signature===null?script:null};
     if(signature!==null) acceptTagoPlotResults(records,signature);
     get("results-empty").hidden = true;
     get("tables").hidden = !statisticalRecords.length;
@@ -1920,7 +1971,10 @@ function syncRCodeOrigin(){
     :lastGeneratedGuided?"Código generado por el análisis guiado; sin ediciones manuales."
       :"Editor de R: todavía no se generó código desde un análisis guiado.";
 }
-get("code").addEventListener("input",syncRCodeOrigin);
+get("code").addEventListener("input",()=>{
+  syncRCodeOrigin();
+  syncTagoResultFreshness();
+});
 syncRCodeOrigin();
 
 function selectedTagoResponses() {
@@ -1954,7 +2008,7 @@ get("run-code").onclick = () => {
       if (currentTable && script===buildGuidedScript(selectedTagoResponses())) signature=guidedTagoSignature();
     } catch { /* El código manual no depende de la configuración guiada. */ }
     invalidateTagoPlot();
-    await evaluate(engine,script,false,false,signature,signature!==null?describeGuidedTagoModel(selectedTagoResponses()):["Origen: editor manual; el modelo es el definido en este bloque de código."]);
+    await evaluate(engine,script,false,false,signature,signature!==null?describeGuidedTagoModel(selectedTagoResponses()):["Origen: editor manual; el modelo es el definido en este bloque de código."],true);
   });
 };
 get("image-example").onclick = () => {
@@ -1987,7 +2041,9 @@ function downloadBlob(name, blob) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-get("download").onclick = () => download("tagolab-resultados.txt", lastOutput);
+get("download").onclick = () => {
+  if(lastOutput&&!tagoResultStaleness())download("tagolab-resultados.txt",lastOutput);
+};
 function describeGuidedTagoModel(ids){
   const method=get("method").value;
   const label=id=>get(id).selectedOptions[0]?.textContent?.trim()||"sin elegir";

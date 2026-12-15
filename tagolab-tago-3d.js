@@ -4,7 +4,7 @@
 const mountTago3D=(()=>{
   let modelPromise;
   async function model(){
-    const r=await fetch("tagolab-tago-figura.bin?v=5");
+    const r=await fetch("tagolab-tago-figura.bin?v=6");
     if(!r.ok)throw new Error("Modelo no disponible");
     const decoded=r.body.pipeThrough(new DecompressionStream("gzip"));
     const src=await new Response(decoded).json();

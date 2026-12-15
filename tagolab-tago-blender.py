@@ -182,6 +182,27 @@ def tailored_panel(name,points,depth,mat,node,rounding=.009):
         m=o.modifiers.new("Normales del panel","WEIGHTED_NORMAL")
     return o
 
+def shoulder_yoke(q):
+    # A continuous tailored shoulder cap under the sleeve rather than two disconnected deltoid humps.
+    # Geometry is tied to the torso; the sleeve still pivots at the unchanged glenohumeral joint.
+    shapes=[
+      (.078,.006,2.041,.105,.080),(.123,.007,2.031,.110,.082),
+      (.168,.010,2.015,.122,.083),(.209,.012,2.000,.128,.083),
+      (.252,.013,1.981,.121,.080),(.286,.013,1.969,.109,.077),
+      (.313,.010,1.955,.100,.075),(.337,.008,1.939,.086,.073),
+      (.353,.006,1.918,.068,.055),(.360,.005,1.901,.048,.043)
+    ]
+    rings=[]
+    for i,(x,y,z,ry,rz) in enumerate(shapes):
+        ring=[]
+        for k in range(24):
+            t=2*pi*k/24
+            fold=1+.023*math.sin(3*t+i*.41)
+            side=math.cos(t);height=math.sin(t)*q
+            ring.append((x*q,y+ry*side*fold,z+rz*height*fold))
+        rings.append(ring)
+    return rings_to_mesh("Canesú: caída desde clavícula a sisa",rings,"vest","body")
+
 # Chest narrows into the waist. A separate shirt placket sits in the vest opening.
 profile("Camisa entallada",[
  (1.13,.220,.137,0,.015),(1.23,.235,.149,0,.008),(1.38,.246,.158,0,.003),
@@ -199,6 +220,11 @@ tailored_panel("Abertura de camisa",[
  (.040,-.171,1.904),(.081,-.150,1.987),(.128,-.119,2.068),
  (.064,-.108,2.132),(-.061,-.108,2.132)],.021,"shirt","body",.005)
 for q in (-1,1):
+    shoulder_yoke(q)
+    # Low-relief stitched rim along the front of the armhole. Upper seam follows the yoke, lower fades into the vest.
+    curve_mesh("Pespunte de sisa",[(.260*q,-.046,2.051),(.287*q,-.069,2.028),
+      (.298*q,-.085,2.003),(.299*q,-.096,1.970),(.290*q,-.105,1.932),
+      (.277*q,-.111,1.887)],.0028,"vestEdge","body")
     tailored_panel("Punta de cuello",[
  (.015*q,-.148,2.041),(.079*q,-.114,2.145),(.137*q,-.112,2.097),(.095*q,-.159,1.989),(.043*q,-.173,2.011)
  ],.014,"collar","body",.007)
@@ -233,7 +259,7 @@ for q,side,upper,elbow,wrist in [
     (1,"R",(.31,0,1.99),(.49,-.045,1.64),(.385,-.29,1.565)),
     (-1,"L",(-.31,0,1.99),(-.475,-.04,1.59),(-.28,-.30,1.49))]:
     arm,fore,hand,leg=["arm"+side,"fore"+side,"hand"+side,"leg"+side]
-    cloth_tube("Manga con caída natural",upper,elbow,[(-.24,.030),(-.17,.078),(-.05,.102),(.11,.113),(.26,.111),(.43,.100),(.57,.096),(.73,.087),(.88,.091),(1.04,.079),(1.18,.062)],"shirt",arm,20,.074,.94)
+    cloth_tube("Manga con caída natural",upper,elbow,[(-.21,.032),(-.15,.049),(-.075,.063),(0,.072),(.09,.082),(.19,.094),(.29,.103),(.43,.100),(.57,.096),(.73,.087),(.88,.091),(1.04,.079),(1.18,.062)],"shirt",arm,20,.061,.93)
     a,b=Vector(elbow),Vector(wrist)
     cloth_tube("Manga doblada",elbow,wrist,[(-.13,.066),(-.07,.084),(.06,.089),(.21,.085),(.35,.083),(.49,.076),(.58,.071)],"shirt",fore,20,.071,.93)
     cloth_tube("Puño enrollado y pespunte",elbow,wrist,[(.43,.071),(.475,.080),(.53,.082),(.58,.079),(.625,.072)],"cuff",fore,20,.044,.95)

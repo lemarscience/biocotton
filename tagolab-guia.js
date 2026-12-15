@@ -102,8 +102,12 @@
       </span>
     </span>
   </span>`;
+  const boot=document.getElementById("tago-guide-boot");
+  const bootOpen=!!boot?.querySelector("details")?.open;
+  const bootFocused=!!boot?.contains(document.activeElement);
+  const home=document.createComment("Tago · inicio");
   const box=document.createElement("aside");
-  box.className="tago-guide";
+  box.className="tago-guide";box.dataset.art="symbol";box.dataset.open="false";
   box.setAttribute("aria-label","Tago, guía de TagoLab");
   box.innerHTML=`
     <div class="tago-guide-balloon" id="tago-guide-panel" hidden>
@@ -120,7 +124,7 @@
         <p class="tago-guide-aside" data-tago-guide="actor-aside" hidden></p>
         <div class="tago-guide-voice" role="group" aria-label="Voz y sonidos de Tago">
           <div class="tago-guide-voice-actions">
-            <button type="button" data-tago-guide="speak">Leer en voz alta</button>
+            <button type="button" data-tago-guide="speak">Hablar ahora</button>
             <button type="button" data-tago-guide="stop" disabled>Detener voz</button>
           </div>
           <label><input type="checkbox" data-tago-guide="auto-voice"> Hablar automáticamente, incluso con la guía cerrada</label>
@@ -139,10 +143,12 @@
     </section></div>
     <div class="tago-guide-stage">
       <button type="button" class="tago-guide-icon-btn tago-guide-external-sound" data-tago-guide="sound-quick" aria-pressed="false" aria-label="Silenciar a Tago" title="Silenciar a Tago" hidden><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 8h4l4-3v10l-4-3H3zM14 7q3 3 0 6m2-8q5 5 0 10"/></svg></button>
+      <button type="button" class="tago-guide-icon-btn tago-guide-external-voice" data-tago-guide="voice-quick" aria-label="Hablar ahora" title="Hablar ahora" hidden><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 4l10 6-10 6z"/></svg></button>
+      <span class="tago-guide-mini-speech tago-guide-hint" data-tago-guide="dock-hint" aria-hidden="true">Primero, cargá tu tabla</span>
       <span class="tago-guide-mini-speech" data-tago-guide="mini-speech" aria-hidden="true" hidden></span>
-      <button type="button" class="tago-guide-launch" data-tago-guide="launch" aria-expanded="false" aria-controls="tago-guide-panel" aria-label="Abrir la guía de Tago">${actorMarkup}<span class="tago-guide-name"><i data-tago-guide="mark" aria-hidden="true">?</i> Tago</span></button>
+      <button type="button" class="tago-guide-launch" data-tago-guide="launch" aria-expanded="false" aria-controls="tago-guide-panel" aria-label="Abrir la guía de Tago">${actorMarkup}<span class="tago-guide-name"><i data-tago-guide="mark" aria-hidden="true">?</i> Tago <span class="tago-guide-chevron" aria-hidden="true">⌃</span></span></button>
     </div>`;
-  document.body.append(box);
+  if(boot){boot.replaceWith(home,box);}else document.body.append(home,box);
 
   const el=id=>box.querySelector(`[data-tago-guide="${id}"]`);
   const panel=box.querySelector("#tago-guide-panel");
@@ -176,9 +182,15 @@
     el("auto-voice").disabled=!voice?.supported||!soundWanted;
     const message=!voice?.supported?"Este navegador no ofrece lectura en voz alta.":!soundWanted?"Sonido y voz silenciados.":
       voiceState==="speaking"?"Tago está leyendo.":voiceState==="pending"?"Preparando la voz…":
-      voiceState==="error"?"No se pudo iniciar la voz. Tocá «Leer en voz alta» o revisá las voces de español del dispositivo.":"";
+      voiceState==="error"?"No se pudo iniciar la voz. Tocá «Hablar ahora» o revisá las voces de español del dispositivo.":"";
     sameText(el("voice-status"),message);
-    sameText(el("speak"),voice?.active?"Repetir lectura":"Leer en voz alta");
+    sameText(el("speak"),voice?.active?"Repetir lectura":"Hablar ahora");
+    const quick=el("voice-quick");
+    quick.hidden=!voice?.supported;
+    quick.disabled=!soundWanted;
+    const action=voice?.active?"Detener voz":"Hablar ahora";
+    quick.title=action;quick.setAttribute("aria-label",action);
+    quick.querySelector("path").setAttribute("d",voice?.active?"M6 6h8v8H6z":"M5 4l10 6-10 6z");
   }
   function cancelSpeech(){clearTimeout(autoTimer);voice?.stop();}
   function speakDialogue(state,full){
@@ -332,8 +344,10 @@
       sameText(node,words);
       node.hidden=!words||(key==="actor-aside"?!reveal:reveal);
     }
+    showDockHint();
     if(words)dialogTimer=setTimeout(()=>{
       el("actor-aside").hidden=el("mini-speech").hidden=true;
+      showDockHint();
     },brief?3300:4700);
   }
 
@@ -378,25 +392,22 @@
   }
 
   function setArt(){
-    const render=actor.querySelector(".tago-render-natural");
-    render.onload=()=>{
-      box.dataset.art="render";
-      if(typeof mountTago3D==="function"&&!actor.dataset.figure&&!actor.dataset.figureRequested){
-        actor.dataset.figureRequested="true";
-        mountTago3D(actor,box,actor.querySelector(".tago-blender-figure")).catch(()=>{
-          delete actor.dataset.figure;
-          actor.dataset.engine="static";
-        });
-      }
+    const still=actor.querySelector(".tago-render-natural");
+    still.onload=()=>{box.dataset.art="render";};
+    still.onerror=()=>{
+      // Leave the built-in illustration in place or the live mesh if it started.
+      if(!actor.dataset.figure)box.dataset.art="symbol";
+      still.removeAttribute("src");
     };
-    render.onerror=()=>{
-      if(!render.dataset.retried){render.dataset.retried="si";render.src="tagolab-tago-natural.webp?v=1";return;}
-      const photo=new Image();
-      photo.onload=()=>{box.dataset.art="photo";};
-      photo.onerror=()=>{box.dataset.art="symbol";};
-      photo.src="../proteccion-vegetal/imagenes/terapeutica.png";
-    };
-    render.src="tagolab-tago-3d-respaldo.webp?v=5";
+    still.src="tagolab-tago-3d-respaldo.webp?v=6";
+    if(typeof mountTago3D==="function"){
+      mountTago3D(actor,box,actor.querySelector(".tago-blender-figure")).then(()=>{
+        box.dataset.art="render";
+      }).catch(()=>{
+        actor.dataset.engine="static";
+        if(!still.naturalWidth)box.dataset.art="symbol";
+      });
+    }
   }
   setArt();
   try{if(localStorage.getItem("tagolab-tago-guide-side")==="left")box.dataset.side="left";}catch{}
@@ -413,14 +424,14 @@
     const rev=++checkRevision;
     checkTimer=setTimeout(async()=>{
       try{
-        if(taskBusy||tagoPlotRunning||rev!==checkRevision||!reveal){
+        if(taskBusy||tagoPlotRunning||rev!==checkRevision){
           if(rev===checkRevision)checkKey="";
           return;
         }
         const ids=selectedTagoResponses().filter(i=>Number.isSafeInteger(i)&&i>0&&i<=tableColumns.length);
         const exprs=ids.map(i=>analysisScript(i,false,"guide-transform"));
         const engine=await startR();
-        if(taskBusy||tagoPlotRunning||rev!==checkRevision||!reveal){if(rev===checkRevision)checkKey="";return;}
+        if(taskBusy||tagoPlotRunning||rev!==checkRevision){if(rev===checkRevision)checkKey="";return;}
         const value=await engine.evalR("Reduce(function(a,b) a+b, list("+exprs.join(",")+"), init=c(0,0,0))");
         let summary;
         try{summary=await value.toArray();}finally{await engine.destroy(value);}
@@ -441,7 +452,7 @@
     const duplicateKnown=$("unit-preview").textContent.includes("Hay submuestras:")&&!$("unit-preview").hidden;
     const subsampleMessage=duplicateKnown?"Hay registros que comparten el mismo identificador de unidad. Confirmá cómo se asignó el tratamiento y recién entonces elegí si corresponde promediar.":"";
     const busy=taskBusy||tagoPlotRunning;
-    updateDomain(sig,reveal&&currentTable&&!busy&&!!transform&&!setupMessage&&!subsampleMessage&&!sheetEdits.size);
+    updateDomain(sig,currentTable&&!busy&&!!transform&&!setupMessage&&!subsampleMessage&&!sheetEdits.size);
     const ctx=plotCurrentContext();
     const current=tagoPlotSignature===sig && !!ctx;
     const status=$("status").textContent.trim();
@@ -488,11 +499,30 @@
     plot:["Ir al panel de gráficos",()=>$("plot-custom")]
   };
   let rendered=null;
+  const sheet=$("sheet-preview");
+  function showDockHint(){
+    el("dock-hint").hidden=reveal||!el("mini-speech").hidden;
+  }
+  function placeGuide(){
+    const fs=document.fullscreenElement;
+    const editorMode=fs===sheet||sheet?.classList.contains("lab-sheet-expanded");
+    const destination=editorMode?sheet:fs&&fs!==document.documentElement&&fs!==document.body&&
+      fs instanceof HTMLElement&&!fs.matches("video,iframe,img,canvas,input")?fs:home.parentNode;
+    const surface=editorMode?"sheet":"lab";
+    if(box.dataset.surface!==surface){
+      box.dataset.surface=surface;
+      if(editorMode&&reveal)toggle(false);
+    }
+    if(destination&&box.parentNode!==destination){
+      const focus=box.contains(document.activeElement)?document.activeElement:null;
+      if(destination===home.parentNode)home.after(box);
+      else destination.append(box);
+      if(focus?.isConnected&&!focus.closest("[hidden]"))focus.focus({preventScroll:true});
+    }
+  }
   function render(){
     frame=0;
-    const fs=document.fullscreenElement;
-    box.hidden=!!fs&&!fs.contains(box);
-    if(box.hidden){if(voice?.active)cancelSpeech();return;}
+    placeGuide();
     const s=readPanel(), live=assess(s);
     if(live.label==="Listo para ejecutar"){if(!readySince)readySince=Date.now();}
     else readySince=0;
@@ -511,8 +541,8 @@
       const prior=rendered;
       dialogueKey=newKey;
       clearTimeout(autoTimer);
-      if(manualSpeech&&voice?.active)cancelSpeech();
-      if(reveal&&prior&&!document.hidden){
+      if(voice?.active&&(manualSpeech||(prior&&prior.label!==state.label&&state.tone!=="wait")))cancelSpeech();
+      if(prior&&!document.hidden&&!voice?.active){
         if(state.tone==="attention"&&prior.label!==state.label)audio?.play("attention");
         else if(prior.step!==state.step&&state.tone!=="success")audio?.play("pop");
       }
@@ -533,6 +563,8 @@
     react(s,state);
     el("launch").setAttribute("aria-label",(reveal?"Plegar":"Abrir")+" la guía de Tago · "+phase[state.tone]);
     sameText(el("state-label"),state.label);sameText(el("state-text"),state.text);
+    sameText(el("dock-hint"),live.label);
+    showDockHint();
     const lesson=steps[state.step-1];sameText(lessonTitle,state.step+". "+lesson[1]);
     sameText(el("lesson-what"),lesson[2]);sameText(el("lesson-why"),lesson[3]);sameText(el("lesson-next"),nextStep[state.step-1]);
     for(const button of box.querySelectorAll("[data-step]")){
@@ -540,7 +572,7 @@
       else button.removeAttribute("aria-current");
     }
     const action=actions[state.action], target=action?.[1]();
-    el("action").hidden=!target||target.hidden;
+    el("action").hidden=!target||target.hidden||(box.dataset.surface==="sheet"&&!sheet.contains(target));
     if(action)sameText(el("action"),action[0]);
     el("follow").hidden=chosen===null;
     el("focus").hidden=!lastFocus;
@@ -550,6 +582,7 @@
   function toggle(open,focus=false){
     reveal=open;panel.hidden=!open;box.dataset.open=String(open);el("launch").setAttribute("aria-expanded",String(open));
     el("actor-aside").hidden=el("mini-speech").hidden=true;
+    showDockHint();
     if(open){panel.scrollTop=0;pose("wave",1900);audio?.play("pop");}
     if(!open&&focus)el("launch").focus();
     schedule();
@@ -562,6 +595,7 @@
     const kind=target.getAttribute("data-tago-guide");
     if(kind==="speak"){clearTimeout(autoTimer);speakDialogue(rendered,true);return;}
     if(kind==="stop"){cancelSpeech();return;}
+    if(kind==="voice-quick"){if(voice?.active)cancelSpeech();else speakDialogue(rendered,false);return;}
     if(kind==="launch")toggle(!reveal);
     if(kind==="close")toggle(false,true);
     if(kind==="follow"){chosen=null;schedule();}
@@ -634,6 +668,7 @@
     if(el("notebook").open)audio?.play("paper");
   });
   document.addEventListener("fullscreenchange",schedule);
+  if(sheet)new MutationObserver(schedule).observe(sheet,{attributes:true,attributeFilter:["class","open"]});
   const observer=new MutationObserver(schedule);
   for(const id of ["status","engine-status","progress","data-status","analysis-warning","subsamples-review","unit-preview","results-empty","plot-custom-status","plot-custom-help","plot-r-code","plot-custom-output","plot-build"])
     if($(id))observer.observe($(id),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","disabled"]});
@@ -645,5 +680,7 @@
   document.addEventListener("click",firstInteraction,true);
   document.addEventListener("keydown",firstInteraction,true);
   idleLoop();
-  schedule();
+  if(bootOpen)toggle(true);
+  if(bootFocused)el("launch").focus({preventScroll:true});
+  render();
 })();
