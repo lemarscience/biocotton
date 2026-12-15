@@ -79,7 +79,7 @@
 
   const actorMarkup=`<span class="tago-actor-scene" aria-hidden="true">
     <span class="tago-actor">
-      <span class="tago-actor-render"><span class="tago-render-idle"></span><span class="tago-render-writing"></span><span class="tago-render-cheer"></span><span class="tago-render-think"></span></span>
+      <span class="tago-actor-render"><span class="tago-render-still"></span><canvas class="tago-live-canvas"></canvas></span>
 <svg class="tago-actor-body" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 224" aria-hidden="true" focusable="false">
 <defs><linearGradient id="tago-rig-vest" x2="1" y2=".3"><stop stop-color="#4f593a"/><stop offset=".47" stop-color="#76805a"/><stop offset="1" stop-color="#465135"/></linearGradient><linearGradient id="tago-rig-shirt" x2="1" y2=".1"><stop stop-color="#a78c5c"/><stop offset=".54" stop-color="#ddc396"/><stop offset="1" stop-color="#a4895c"/></linearGradient><linearGradient id="tago-rig-pants" x2="1" y2="1"><stop stop-color="#586044"/><stop offset="1" stop-color="#30382c"/></linearGradient><linearGradient id="tago-rig-skin" x2=".8" y2="1"><stop stop-color="#d49c73"/><stop offset="1" stop-color="#a96d50"/></linearGradient></defs>
 <ellipse class="tago-rig-shadow" cx="70" cy="218" rx="47" ry="4.3" fill="#122820" fill-opacity=".19"/>
@@ -122,6 +122,7 @@
       </div>
     </section></div>
     <div class="tago-guide-stage">
+      <button type="button" class="tago-guide-icon-btn tago-guide-external-sound" data-tago-guide="sound-quick" aria-pressed="false" aria-label="Silenciar a Tago" title="Silenciar a Tago" hidden><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 8h4l4-3v10l-4-3H3zM14 7q3 3 0 6m2-8q5 5 0 10"/></svg></button>
       <span class="tago-guide-mini-speech" data-tago-guide="mini-speech" aria-hidden="true" hidden></span>
       <button type="button" class="tago-guide-launch" data-tago-guide="launch" aria-expanded="false" aria-controls="tago-guide-panel" aria-label="Abrir la guía de Tago">${actorMarkup}<span class="tago-guide-name"><i data-tago-guide="mark" aria-hidden="true">?</i> Tago</span></button>
     </div>`;
@@ -139,20 +140,39 @@
   let lastMood="", lastCelebratedGraph="", lastCelebratedRun="";
   let noteTimer=0, lastTableRevision=0, notes=[];
   const audio=typeof tagoAudio==="undefined"?null:tagoAudio;
+  const muteKey="tagolab-tago-silenciado";
+  let soundWanted=true,soundPending=false;
+  try{soundWanted=localStorage.getItem(muteKey)!=="si";}catch{}
   const fmtNoteTime=new Intl.DateTimeFormat("es-AR",{hour:"2-digit",minute:"2-digit"});
   const configFields=new Set(["response","treatment","block","factor","method","plot-id","unit-mode","unit-column","unit-aggregate","stratum","transform","alpha","fixed-effects"]);
   let configTimer=0;
 
-  function syncSound(button){
+  function syncSound(){
     if(!audio?.supported)return;
-    button.hidden=false;
-    const on=audio.enabled, label=on?"Silenciar a Tago":"Activar sonidos de Tago";
-    button.setAttribute("aria-pressed",String(on));
-    button.setAttribute("aria-label",label);
-    button.title=label;
-    button.querySelector("path").setAttribute("d",on?
-      "M3 8h4l4-3v10l-4-3H3zM14 7q3 3 0 6m2-8q5 5 0 10":
-      "M3 8h4l4-3v10l-4-3H3zM14 8l4 4m0-4-4 4");
+    for(const key of ["sound","sound-quick"]){
+      const button=el(key);
+      button.hidden=false;
+      const label=soundWanted?"Silenciar a Tago":"Activar sonidos de Tago";
+      button.setAttribute("aria-pressed",String(soundWanted));
+      button.setAttribute("aria-label",label);
+      button.title=soundWanted&&!audio.enabled?"Sonidos activos desde la primera interacción. Tocá para silenciar.":label;
+      button.querySelector("path").setAttribute("d",soundWanted?
+        "M3 8h4l4-3v10l-4-3H3zM14 7q3 3 0 6m2-8q5 5 0 10":
+        "M3 8h4l4-3v10l-4-3H3zM14 8l4 4m0-4-4 4");
+    }
+  }
+  async function unlockSound(){
+    if(!audio?.supported||!soundWanted||audio.enabled||soundPending)return;
+    soundPending=true;
+    try{
+      const ready=await audio.setEnabled(true);
+      if(ready&&soundWanted)audio.play("paper");
+    }finally{soundPending=false;syncSound();}
+  }
+  function firstInteraction(event){
+    if(!event.isTrusted||event.target?.closest?.('[data-tago-guide="sound"],[data-tago-guide="sound-quick"]'))return;
+    if(event.type==="keydown"&&["Escape","Tab","Shift","Alt","Control","Meta"].includes(event.key))return;
+    void unlockSound();
   }
   function addNote(message,opts={}){
     const now=Date.now();
@@ -258,7 +278,10 @@
 
   function setArt(){
     const render=new Image();
-    render.onload=()=>{box.dataset.art="render";};
+    render.onload=()=>{
+      box.dataset.art="render";
+      if(typeof mountTagoMotion==="function") void mountTagoMotion(actor,box,render).catch(()=>{delete actor.dataset.mesh;});
+    };
     render.onerror=()=>{
       const photo=new Image();
       photo.onload=()=>{box.dataset.art="photo";};
@@ -404,12 +427,12 @@
     if(kind==="launch")toggle(!reveal);
     if(kind==="close")toggle(false,true);
     if(kind==="follow"){chosen=null;schedule();}
-    if(kind==="sound"&&audio?.supported){
-      target.disabled=true;
-      const enabled=await audio.setEnabled(!audio.enabled);
-      target.disabled=false;
-      syncSound(target);
-      if(enabled){voiceLine("Sonidos suaves activados.",true);audio.play("paper");}
+    if((kind==="sound"||kind==="sound-quick")&&audio?.supported){
+      soundWanted=!soundWanted;
+      try{localStorage.setItem(muteKey,soundWanted?"no":"si");}catch{}
+      if(!soundWanted){await audio.setEnabled(false);syncSound();}
+      else{await unlockSound();if(reveal&&audio.enabled)voiceLine("Sonidos de Tago activados.",true);}
+      return;
     }
     if(kind==="motion"){
       paused=!paused;
@@ -465,7 +488,10 @@
   document.addEventListener("visibilitychange",syncMotion);
   reduceMotion.addEventListener("change",syncMotion);
   syncMotion();
-  syncSound(el("sound"));
+  syncSound();
+  document.addEventListener("pointerup",firstInteraction,true);
+  document.addEventListener("click",firstInteraction,true);
+  document.addEventListener("keydown",firstInteraction,true);
   idleLoop();
   schedule();
 })();

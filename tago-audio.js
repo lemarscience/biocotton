@@ -1,6 +1,6 @@
 "use strict";
 
-// Effects are synthesized locally and stay silent until an explicit gesture.
+// Effects are synthesized locally and start once browser audio is permitted by a user gesture.
 const tagoAudio = (() => {
   const Audio = window.AudioContext || window.webkitAudioContext;
   const intervals = { write: 250, paper: 400, success: 520 };
@@ -100,7 +100,7 @@ const tagoAudio = (() => {
         if (ctx.state !== "running") await ctx.resume();
         if (token !== request) return active;
         if (ctx.state !== "running") return false;
-        master.gain.setValueAtTime(0.30, ctx.currentTime);
+        master.gain.setValueAtTime(0.54, ctx.currentTime);
         active = true;
         return true;
       } catch {
