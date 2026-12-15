@@ -86,7 +86,7 @@
 
   const actorMarkup=`<span class="tago-actor-scene" aria-hidden="true">
     <span class="tago-actor">
-      <span class="tago-actor-render"><img class="tago-render-natural" alt="" decoding="async"></span>
+      <span class="tago-actor-render"><img class="tago-render-natural" alt="" decoding="async"><canvas class="tago-blender-figure" aria-hidden="true"></canvas></span>
       <span class="tago-living-signal"><i></i><i></i><i></i></span>
 <svg class="tago-actor-body" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 224" aria-hidden="true" focusable="false">
 <defs><linearGradient id="tago-rig-vest" x2="1" y2=".3"><stop stop-color="#4f593a"/><stop offset=".47" stop-color="#76805a"/><stop offset="1" stop-color="#465135"/></linearGradient><linearGradient id="tago-rig-shirt" x2="1" y2=".1"><stop stop-color="#a78c5c"/><stop offset=".54" stop-color="#ddc396"/><stop offset="1" stop-color="#a4895c"/></linearGradient><linearGradient id="tago-rig-pants" x2="1" y2="1"><stop stop-color="#586044"/><stop offset="1" stop-color="#30382c"/></linearGradient><linearGradient id="tago-rig-skin" x2=".8" y2="1"><stop stop-color="#d49c73"/><stop offset="1" stop-color="#a96d50"/></linearGradient></defs>
@@ -166,7 +166,7 @@
     voiceState=state;
     box.dataset.speaking=String(state==="speaking");
     syncVoice();
-  }):null;
+  }, beat=>{box.dataset.voiceBeat=beat;}):null;
   function syncVoice(){
     el("speak").disabled=!voice?.supported||!soundWanted;
     el("stop").disabled=!voice?.active;
@@ -321,14 +321,24 @@
 
   function setArt(){
     const render=actor.querySelector(".tago-render-natural");
-    render.onload=()=>{box.dataset.art="render";};
+    render.onload=()=>{
+      box.dataset.art="render";
+      if(typeof mountTago3D==="function"&&!actor.dataset.figure&&!actor.dataset.figureRequested){
+        actor.dataset.figureRequested="true";
+        mountTago3D(actor,box,actor.querySelector(".tago-blender-figure")).catch(()=>{
+          delete actor.dataset.figure;
+          actor.dataset.engine="static";
+        });
+      }
+    };
     render.onerror=()=>{
+      if(!render.dataset.retried){render.dataset.retried="si";render.src="tagolab-tago-natural.webp?v=1";return;}
       const photo=new Image();
       photo.onload=()=>{box.dataset.art="photo";};
       photo.onerror=()=>{box.dataset.art="symbol";};
       photo.src="../proteccion-vegetal/imagenes/terapeutica.png";
     };
-    render.src="tagolab-tago-natural.webp?v=1";
+    render.src="tagolab-tago-3d-respaldo.webp?v=1";
   }
   setArt();
   try{if(localStorage.getItem("tagolab-tago-guide-side")==="left")box.dataset.side="left";}catch{}

@@ -1,6 +1,6 @@
 "use strict";
 
-function createTagoVoice(onState) {
+function createTagoVoice(onState,onBeat=()=>{}) {
   const engine = window.speechSynthesis;
   const Utterance = window.SpeechSynthesisUtterance;
   const supported = !!engine && typeof Utterance === "function";
@@ -12,6 +12,7 @@ function createTagoVoice(onState) {
       active = null;
       engine.cancel();
     }
+    onBeat("");
     onState("idle");
   }
 
@@ -46,12 +47,20 @@ function createTagoVoice(onState) {
       if(active!==speech)return;
       clearTimeout(watchdog);
       active=null;
+      onBeat("");
       onState(state);
     }
     speech.onstart = ()=>{
       if(active!==speech)return;
       clearTimeout(watchdog);
       onState("speaking");
+    };
+    speech.onboundary = e=>{
+      if(active!==speech||e.name==="sentence")return;
+      const word=speech.text.slice(e.charIndex).match(/^[^\p{L}]*([\p{L}]+)/u)?.[1]||"";
+      const vowel=word.toLowerCase().match(/[aeiouáéíóú]/)?.[0]||"a";
+      const shape=/[ouóú]/.test(vowel)?"o":/[ieíé]/.test(vowel)?"i":"a";
+      onBeat(e.charIndex+":"+shape);
     };
     speech.onend = ()=>end("idle");
     speech.onerror = ()=>end("error");

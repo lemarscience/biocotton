@@ -1,0 +1,209 @@
+"use strict";
+
+// Geometry and material palette exported from Blender. Browser rendering has no external dependencies.
+const mountTago3D=(()=>{
+  let modelPromise;
+  async function model(){
+    const r=await fetch("tagolab-tago-figura.bin?v=1");
+    if(!r.ok)throw new Error("Modelo no disponible");
+    const decoded=r.body.pipeThrough(new DecompressionStream("gzip"));
+    const src=await new Response(decoded).json();
+    const rgb=src.palette.map(s=>[0,2,4].map(i=>parseInt(s.slice(i,i+2),16)/255));
+    let offset=0, indices=[];
+    const parts=src.parts.map(([name,parent,pivot,v,f])=>{
+      const first=offset;offset+=v.length/7;
+      for(const i of f)indices.push(first+i);
+      return {name,parent,pivot,data:Float32Array.from(v),first};
+    });
+    return {rgb,parts,indices:Uint16Array.from(indices),count:offset};
+  }
+  const eye=()=>[1,0,0,0,1,0,0,0,1];
+  const trs=(x,y,z,sx=1,sy=1,sz=1)=>{
+    const cx=Math.cos(x),cy=Math.cos(y),cz=Math.cos(z),a=Math.sin(x),b=Math.sin(y),c=Math.sin(z);
+    return [cy*cz*sx,(a*b*cz-cx*c)*sy,(cx*b*cz+a*c)*sz,cy*c*sx,(a*b*c+cx*cz)*sy,(cx*b*c-a*cz)*sz,-b*sx,a*cy*sy,cx*cy*sz];
+  };
+  const vec=(m,p)=>[m[0]*p[0]+m[1]*p[1]+m[2]*p[2],m[3]*p[0]+m[4]*p[1]+m[5]*p[2],m[6]*p[0]+m[7]*p[1]+m[8]*p[2]];
+  const mul=(a,b)=>Array.from({length:9},(_,i)=>{
+    const k=Math.floor(i/3)*3,j=i%3;
+    return a[k]*b[j]+a[k+1]*b[j+3]+a[k+2]*b[j+6];
+  });
+  const plus=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+  const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
+  const mix=(a,b,k)=>a+(b-a)*k;
+  function webgl(canvas,indices){
+    const gl=canvas.getContext("webgl",{alpha:true,antialias:true,depth:true,premultipliedAlpha:false,preserveDrawingBuffer:false});
+    if(!gl)throw Error("WebGL no disponible");
+    function shader(type,source){
+      const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);
+      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    const p=gl.createProgram(),vs=shader(gl.VERTEX_SHADER,
+      "attribute vec3 xyz; attribute vec3 tint; varying vec3 rgb; void main(){rgb=tint;gl_Position=vec4(xyz,1.);}");
+    const fs=shader(gl.FRAGMENT_SHADER,"precision mediump float; varying vec3 rgb; void main(){gl_FragColor=vec4(rgb,1.);}");
+    gl.attachShader(p,vs);gl.attachShader(p,fs);gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+    gl.useProgram(p);gl.deleteShader(vs);gl.deleteShader(fs);
+    const vb=gl.createBuffer(), ib=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,vb);
+    for(const [name,offset] of [["xyz",0],["tint",12]]){
+      const n=gl.getAttribLocation(p,name);
+      gl.enableVertexAttribArray(n);
+      gl.vertexAttribPointer(n,3,gl.FLOAT,false,24,offset);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+    gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
+    return v=>{
+      gl.viewport(0,0,canvas.width,canvas.height);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW);
+      gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+    };
+  }
+  function software(canvas,indices){
+    const ctx=canvas.getContext("2d",{alpha:true});
+    if(!ctx)throw Error("Dibujo no disponible");
+    let image,depth,positions;
+    return v=>{
+      const w=canvas.width,h=canvas.height;
+      if(!image||image.width!==w||image.height!==h){
+        image=ctx.createImageData(w,h);
+        depth=new Float32Array(w*h);
+        positions=new Float32Array(v.length);
+      }
+      const pixels=image.data;pixels.fill(0);depth.fill(1);
+      for(let i=0;i<v.length;i+=6){
+        positions[i]=(1+v[i])*w/2;positions[i+1]=(1-v[i+1])*h/2;
+      }
+      // Real depth buffer rather than painter-style overlapping triangle edges.
+      for(let i=0;i<indices.length;i+=3){
+        const a=indices[i]*6,b=indices[i+1]*6,c=indices[i+2]*6;
+        const ax=positions[a],ay=positions[a+1], bx=positions[b],by=positions[b+1], cx=positions[c],cy=positions[c+1];
+        const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+        if(det>=-1e-6)continue;
+        const xmin=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.5)), xmax=Math.min(w-1,Math.floor(Math.max(ax,bx,cx)-.5));
+        const ymin=Math.max(0,Math.ceil(Math.min(ay,by,cy)-.5)), ymax=Math.min(h-1,Math.floor(Math.max(ay,by,cy)-.5));
+        if(xmax<xmin||ymax<ymin)continue;
+        const dx1=(by-cy)/det,dy1=(cx-bx)/det, dx2=(cy-ay)/det,dy2=(ax-cx)/det;
+        for(let y=ymin;y<=ymax;y++){
+          let wa=dx1*(xmin+.5-cx)+dy1*(y+.5-cy),wb=dx2*(xmin+.5-cx)+dy2*(y+.5-cy);
+          let p=y*w+xmin;
+          for(let x=xmin;x<=xmax;x++,wa+=dx1,wb+=dx2,p++){
+            const wc=1-wa-wb;
+            if(wa<-.00003||wb<-.00003||wc<-.00003)continue;
+            const z=wa*v[a+2]+wb*v[b+2]+wc*v[c+2];
+            if(z>=depth[p])continue;
+            depth[p]=z;const k=p*4;
+            for(let ch=0;ch<3;ch++)pixels[k+ch]=255*(wa*v[a+3+ch]+wb*v[b+3+ch]+wc*v[c+3+ch]);
+            pixels[k+3]=255;
+          }
+        }
+      }
+      ctx.putImageData(image,0,0);
+    };
+  }
+  return async function mount(actor,guide,original){
+    modelPromise ||= model();
+    const {parts,rgb,count,indices}=await modelPromise;
+    let canvas=original,draw,engine="webgl";
+    function cpu(){
+      const replacement=canvas.cloneNode();
+      canvas.replaceWith(replacement);canvas=replacement;
+      draw=software(canvas,indices);
+      engine="canvas";
+    }
+    try{draw=webgl(canvas,indices);}catch{cpu();}
+    const output=new Float32Array(count*6),poses=[];
+    let raf=0,prior=performance.now(),lastDraw=-Infinity,time=0,working=true,gesture="",gTime=0,
+      speaking=false,sTime=0,wordTime=0,word="",yaw=-.10,pitch=0,drive=0,blink=0,jaw=0,wide=1,hover=false,visible=true,drewStatic=false;
+    canvas.addEventListener("webglcontextlost",e=>{
+      e.preventDefault();
+      try{cpu();actor.dataset.engine=engine;drewStatic=false;wake();}
+      catch{working=false;delete actor.dataset.figure;}
+    },{once:true});
+    const launch=actor.closest("button");
+    function wake(){if(!raf&&working)raf=requestAnimationFrame(frame);}
+    const io=new IntersectionObserver(items=>{visible=items[0].isIntersecting;if(visible)wake();});
+    io.observe(actor);
+    const watch=new MutationObserver(()=>{drewStatic=false;wake();});
+    watch.observe(guide,{attributes:true,attributeFilter:["data-motion","data-speaking","data-open","data-tone","data-voice-beat","hidden"]});
+    watch.observe(actor,{attributes:true,attributeFilter:["data-gesture","data-writing"]});
+    const resize=new ResizeObserver(()=>{drewStatic=false;wake();});resize.observe(actor);
+    launch.addEventListener("pointerenter",e=>{hover=e.pointerType==="mouse";wake();});
+    launch.addEventListener("pointerleave",()=>{hover=false;});
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){drewStatic=false;wake();}});
+    function frame(now){
+      raf=0;
+      if(document.hidden||guide.hidden||!visible||!working)return;
+      const paused=guide.dataset.motion==="off";
+      if(paused&&drewStatic)return;
+      if(now-lastDraw<(engine==="canvas"?49:27)){wake();return;}
+      const dt=clamp((now-prior)/1000,0,.075);
+      prior=lastDraw=now;time+=dt;
+      const current=actor.dataset.gesture||"";
+      if(gesture!==current){gesture=current;gTime=0;}else gTime+=dt;
+      const live=guide.dataset.speaking==="true";
+      if(live&&!speaking){sTime=0;wordTime=time;}else sTime+=dt;
+      speaking=live;
+      const beat=guide.dataset.voiceBeat||"";
+      if(beat!==word){word=beat;wordTime=time;}
+      if(paused){yaw=-.12;pitch=0;drive=0;blink=0;jaw=0;wide=1;}
+      else{
+        yaw=mix(yaw,-.13+Math.sin(time*1.02)*.20+(hover?.22:0),1-Math.exp(-3.7*dt));
+        pitch=mix(pitch,.021*Math.sin(time*1.2),1-Math.exp(-5*dt));
+        drive=mix(drive,actor.dataset.writing==="true"?1:0,1-Math.exp(-8*dt));
+        const k=(time+.7)%(4.9+Math.sin(time*.19)*.38);
+        blink=k<.19?Math.sin(Math.PI*k/.19):0;
+        const p=clamp((time-wordTime)/.39);
+        const envelope=p<1?.40+.60*Math.sin(Math.PI*p):.57;
+        const pulses=Math.pow(.5+.5*Math.sin(40*sTime+Math.sin(11*sTime)),.72);
+        jaw=mix(jaw,speaking?(.18+.72*pulses)*envelope:0,1-Math.exp(-25*dt));
+        wide=mix(wide,speaking&&p<.65?(word.includes(":o")?.72:word.includes(":i")?1.18:1):1,1-Math.exp(-14*dt));
+      }
+      const scale=engine==="canvas"?Math.min(1.7,Math.max(1.48,devicePixelRatio||1)):Math.min(2,devicePixelRatio||1);
+      const bounds=actor.getBoundingClientRect();
+      const w=Math.max(1,Math.round(bounds.width*scale)),h=Math.max(1,Math.round(bounds.height*scale));
+      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+      const ratio=h/w, s=2/3.13;
+      const lift=paused?0:Math.sin(time*1.4)*.021;
+      const amount=paused?0:clamp(gTime/.34)*clamp((1.95-gTime)/.46);
+      const wave=gesture==="wave"?amount:0, cheer=gesture==="celebrate"?amount:0, think=gesture==="think"?amount:0,
+        point=gesture==="point"?amount:0;
+      const root=trs(pitch,yaw,paused?0:.019*Math.sin(time*1.16));
+      for(let index=0;index<parts.length;index++){
+        const {name,parent,pivot,data,first}=parts[index];
+        let rm=eye(),pos=pivot.slice();
+        if(name==="body"){rm=trs(.018*drive,paused?0:Math.sin(time*1.38)*.071+.09*drive,paused?0:.035*Math.sin(time*1.20)-.059*think);pos[1]+=lift;}
+        if(name==="head")rm=trs(-.11*drive+.11*think+cheer*.18*Math.sin(gTime*10)+jaw*.049,paused?0:Math.sin(time*1.56)*.117-.16*think,-.063*think+.086*wave+.061*jaw);
+        if(name==="blink")rm=trs(0,0,0,1,1-.91*blink,1);
+        if(name==="mouth"){rm=trs(0,0,0,wide,.36+jaw*1.65,1);pos[1]-=jaw*.013;}
+        if(name==="jaw"){rm=trs(jaw*.08,0,0);pos[1]-=jaw*.031;}
+        if(name==="armR")rm=trs(-.14*drive+.16*think,-.10*wave,(1.86+Math.sin(gTime*15)*.22)*wave+.55*cheer+.58*point+.035*drive*Math.sin(time*13));
+        if(name==="foreR")rm=trs(.12*drive+.95*wave,-.37*wave,.6*wave+.25*think+.11*point);
+        if(name==="handR")rm=trs(-.23*drive*Math.sin(time*13),.20*wave,Math.sin(gTime*20)*.39*wave);
+        if(name==="armL")rm=trs(0,.14*cheer,-.34*cheer);
+        if(name==="book")rm=trs(drive*-.15+.10*cheer,paused?0:Math.sin(time*2.0)*.026,.05*drive);
+        const [pm,pt]=parent<0?[root,[0,0,0]]:poses[parent];
+        const m=mul(pm,rm),tr=plus(pt,vec(pm,pos));
+        poses[index]=[m,tr];
+        for(let i=0,k=first*6;i<data.length;i+=7,k+=6){
+          const x=data[i]/4096,y=data[i+1]/4096,z=data[i+2]/4096;
+          const vx=m[0]*x+m[1]*y+m[2]*z+tr[0],vy=m[3]*x+m[4]*y+m[5]*z+tr[1],vz=m[6]*x+m[7]*y+m[8]*z+tr[2];
+          const nz=(m[6]*data[i+3]+m[7]*data[i+4]+m[8]*data[i+5])/127;
+          const norm=Math.max(.36,Math.hypot(data[i+3],data[i+4],data[i+5])/127);
+          const nx=(m[0]*data[i+3]+m[1]*data[i+4]+m[2]*data[i+5])/127,ny=(m[3]*data[i+3]+m[4]*data[i+4]+m[5]*data[i+5])/127;
+          const l=clamp(.69+.36*Math.max(0,(-.36*nx+.60*ny+.71*nz)/norm)+.095*Math.max(0,(.63*nx+.21*ny-.36*nz)/norm));
+          const pers=1/(1-vz*.095);
+          output[k]=vx*s*ratio*pers;output[k+1]=(vy-1.44)*s*pers;output[k+2]=-vz*.7;
+          const c=rgb[data[i+6]];
+          output[k+3]=c[0]*l;output[k+4]=c[1]*l;output[k+5]=c[2]*l;
+        }
+      }
+      draw(output);
+      actor.dataset.figure="3d";actor.dataset.engine=engine;
+      drewStatic=paused;
+      if(!paused)wake();
+    }
+    wake();
+  };
+})();
