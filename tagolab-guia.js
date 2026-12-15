@@ -77,26 +77,47 @@
     return mk(4,"teach","Listo para ejecutar","Contrastá «Antes de ejecutar» con tu ensayo. Después, leé los diagnósticos junto con las medias y su variación.","run");
   }
 
-  const avatar=`<span class="tago-guide-portrait-wrap" aria-hidden="true"><span class="tago-guide-portrait"><svg viewBox="0 0 48 48" fill="none"><path d="M8 28C6 14 19 8 34 10c0 14-6 24-18 22m-2 2L28 20" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="30" r="8" fill="#a7c6b3" stroke="currentColor" stroke-width="2.5"/><path d="m37 36 5 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="tago-guide-art"></span></span><span class="tago-guide-dot">?</span></span>`;
+  const actorMarkup=`<span class="tago-actor-scene" aria-hidden="true">
+    <span class="tago-actor">
+<svg class="tago-actor-body" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 224" aria-hidden="true" focusable="false">
+<defs><linearGradient id="tago-rig-vest" x2="1" y2=".3"><stop stop-color="#4f593a"/><stop offset=".47" stop-color="#76805a"/><stop offset="1" stop-color="#465135"/></linearGradient><linearGradient id="tago-rig-shirt" x2="1" y2=".1"><stop stop-color="#a78c5c"/><stop offset=".54" stop-color="#ddc396"/><stop offset="1" stop-color="#a4895c"/></linearGradient><linearGradient id="tago-rig-pants" x2="1" y2="1"><stop stop-color="#586044"/><stop offset="1" stop-color="#30382c"/></linearGradient><linearGradient id="tago-rig-skin" x2=".8" y2="1"><stop stop-color="#d49c73"/><stop offset="1" stop-color="#a96d50"/></linearGradient></defs>
+<ellipse class="tago-rig-shadow" cx="70" cy="218" rx="47" ry="4.3" fill="#122820" fill-opacity=".19"/>
+<g class="tago-rig-legs" stroke="#283127" stroke-width="1.1" stroke-linejoin="round"><path d="M45 130 95 130 98 149 96 184 92 209 77 209 72 176 70 155 66 176 62 209 46 209 42 178 42 146Z" fill="url(#tago-rig-pants)"/><path d="M43 146q9 2 16-10m37 11q-7 1-16-11m-38 29 14-1m26 0 15 2m-51 27 11 2m24-2 12-2m-23-34 2-17" fill="none" stroke="#a0a683" stroke-opacity=".46"/><path d="m43 163 15 1-1 14-12 1zm39 1 14 1-2 14-12-1z" fill="#444e37"/><path d="M45 203q7 5 17 0l.8 10q0 4-3 5H32q-3-3-.5-5q5-4 13-5zm32 0q7 4 15 0l1 5q11 2 15 6q1 3-3 4H79q-3-.5-3-4z" fill="#48382d" stroke="#312820"/><path d="M33 216h27m20 0h26m-66-5 15-1m30 0 14 1m-57 2 12-1m32 0 12 1" fill="none" stroke="#af9876" stroke-opacity=".7"/></g>
+<g class="tago-rig-upper">
+<g class="tago-rig-arm tago-rig-arm-left" stroke="#76603f" stroke-width="1.3" stroke-linejoin="round"><path d="M43 70Q31 69 24 79l-6 25 2 4 14 1 3-7 8-17z" fill="url(#tago-rig-shirt)"/><g class="tago-rig-elbow tago-rig-elbow-left"><path d="M24 124q-5 4-4 11l4 7q2 2 4 0 2 2 4-1 3 0 3-3l-2-9-3-6z" fill="url(#tago-rig-skin)" stroke="#8a533d"/><path d="m18 104 19-2-3 27-14-1z" fill="url(#tago-rig-shirt)"/><path d="m20 122 15 .7-.5 7-15-1z" fill="#b59766"/><path d="m23 111 7 1m-6 20 .5 5m4-6 1 7" fill="none" stroke-opacity=".62"/></g></g>
+<g class="tago-rig-arm tago-rig-arm-right" stroke="#76603f" stroke-width="1.3" stroke-linejoin="round"><path d="M97 70q13-2 20 9l6 25-2 5-14 1-3-8-9-17z" fill="url(#tago-rig-shirt)"/><g class="tago-rig-elbow tago-rig-elbow-right"><path d="M110 123q-1 3-4 7l-.5 8q1 3 3 2 2 3 5 1 3 1 5-4l1-7-3-6z" fill="url(#tago-rig-skin)" stroke="#8a533d"/><path d="m104 102 19 2-2 24-14 1z" fill="url(#tago-rig-shirt)"/><path d="m106 122 15-.7-.5 7-15 1z" fill="#b59766"/><path d="m117 111-8 1m0 20-1 5m5-5-1 6" fill="none" stroke-opacity=".62"/></g></g>
+<path d="M61 58q8 6 18 0v13l-9 8-9-8z" stroke="#925c44" stroke-width="1.2" fill="url(#tago-rig-skin)"/><path d="M58 67q12 7 24 0l17 3-2 65q-12 9-27 7-22 1-28-9l-1-62z" stroke="#4a4930" stroke-width="1.3" fill="url(#tago-rig-shirt)"/><path d="m43 72 13-6 8 18 2 52q-14 4-25-3l-2-52zm53 0-12-6-9 18-1 52q15 4 25-3l2-53z" stroke="#39452e" stroke-width="1.3" fill="url(#tago-rig-vest)"/><path d="m59 64 11 10-8 8-6-14zm22 0L70 74l8 8 6-14z" stroke="#9f855a" stroke-width="1.1" fill="#d9bd8d"/><path d="M45 86q6 2 13 3l2 22-15-1zm37 3q9-1 14-3l-1 24-15 1zm-38 29 17-1 1 14-16 1zm35-1 16 1-1 14-16-1z" fill="#505d3e" stroke="#34432d" stroke-width=".85"/><path d="M45 90q6 2 13 3m24 0q9-1 14-3m-52 31 17-1m18 0 16 1m-26-42v54m-27 5q29 6 55 0" fill="none" stroke="#b4ab79" stroke-width=".8" stroke-opacity=".7"/><g fill="#4e4736"><circle cx="70" cy="91" r="1.3"/><circle cx="70" cy="108" r="1.3"/><circle cx="70" cy="125" r="1.3"/></g>
+</g></svg>
+      <span class="tago-actor-head tago-actor-photo">
+        <svg viewBox="0 0 48 57" class="tago-actor-head-fallback"><path d="M8 22C7 9 14 4 25 4s17 6 16 19l-2 15c-2 8-8 14-15 15-8-1-15-8-16-16z" fill="#c99168"/><path d="M6 22C5 9 12 3 24 3c11 0 19 6 19 19-11-5-25-5-37 0z" fill="#a48759"/><path d="M9 24c9-4 20-4 30 0" fill="none" stroke="#6c573e" stroke-width="2" stroke-linecap="round"/><path d="M9 39c5 8 9 13 15 14 7-2 12-7 15-14-5 1-9 2-15 2s-10-1-15-2z" fill="#6d6758"/><ellipse cx="17" cy="29" rx="2" ry="2.2" fill="#27221b"/><ellipse cx="32" cy="29" rx="2" ry="2.2" fill="#27221b"/><path d="M18 41q6 6 13 0" fill="none" stroke="#fff8e7" stroke-width="2" stroke-linecap="round"/></svg>
+      </span>
+    </span>
+  </span>`;
   const box=document.createElement("aside");
   box.className="tago-guide";
   box.setAttribute("aria-label","Tago, guía de TagoLab");
   box.innerHTML=`
-    <section class="tago-guide-card" id="tago-guide-panel" aria-labelledby="tago-guide-title" hidden>
-      <header class="tago-guide-header">${avatar}<div class="tago-guide-headcopy"><h2 id="tago-guide-title">Tago</h2><p>Guía de análisis · Terapéutica Vegetal</p></div>
+    <div class="tago-guide-balloon" id="tago-guide-panel" hidden>
+    <section class="tago-guide-card" aria-labelledby="tago-guide-title">
+      <header class="tago-guide-header"><div class="tago-guide-headcopy"><h2 id="tago-guide-title">Tago</h2><p>Tu guía de análisis</p></div>
+        <button type="button" class="tago-guide-icon-btn" data-tago-guide="motion" aria-pressed="false" aria-label="Pausar animaciones" title="Pausar animaciones"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 5v10m6-10v10"/></svg></button>
         <button type="button" class="tago-guide-icon-btn" data-tago-guide="side" aria-label="Cambiar de esquina" title="Cambiar de esquina"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2.5 6h14m-4-3.5L16.5 6l-4 3.5M17.5 14h-14m4-3.5L3.5 14l4 3.5"/></svg></button>
         <button type="button" class="tago-guide-icon-btn" data-tago-guide="close" aria-label="Plegar guía" title="Plegar guía"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 10h10"/></svg></button>
       </header>
       <div class="tago-guide-inner">
         <nav class="tago-guide-steps" aria-label="Etapas guiadas">${steps.map((s,i)=>`<button class="tago-guide-step" type="button" data-step="${i+1}" aria-label="Etapa ${i+1}: ${s[1]}">${i+1} ${s[0]}</button>`).join("")}</nav>
         <div class="tago-guide-current" role="status" aria-live="polite"><strong data-tago-guide="state-label"></strong><p data-tago-guide="state-text"></p></div>
+        <p class="tago-guide-aside" data-tago-guide="actor-aside" hidden></p>
         <section class="tago-guide-lesson" aria-labelledby="tago-guide-lesson-title"><h3 id="tago-guide-lesson-title"></h3><dl><dt>Qué es y para qué sirve</dt><dd data-tago-guide="lesson-what"></dd><dt>Por qué importa</dt><dd data-tago-guide="lesson-why"></dd></dl></section>
         <div class="tago-guide-focus" data-tago-guide="focus" hidden><b>En el campo que estás usando</b><p data-tago-guide="focus-text"></p></div>
         <div class="tago-guide-footer"><button type="button" class="tago-guide-action" data-tago-guide="action"></button><button type="button" class="tago-guide-follow" data-tago-guide="follow" hidden>Seguir mi progreso</button></div>
         <a class="tago-guide-reference" href="../proteccion-vegetal/terapeutica-vegetal.html" target="_blank" rel="noopener">Personaje de la portada de Terapéutica Vegetal</a>
       </div>
-    </section>
-    <button type="button" class="tago-guide-launch" data-tago-guide="launch" aria-expanded="false" aria-controls="tago-guide-panel" aria-label="Abrir la guía de Tago">${avatar}<span><strong>Tago</strong><small data-tago-guide="phase">Guía de análisis</small></span></button>`;
+    </section></div>
+    <div class="tago-guide-stage">
+      <span class="tago-guide-mini-speech" data-tago-guide="mini-speech" aria-hidden="true" hidden></span>
+      <button type="button" class="tago-guide-launch" data-tago-guide="launch" aria-expanded="false" aria-controls="tago-guide-panel" aria-label="Abrir la guía de Tago">${actorMarkup}<span class="tago-guide-name"><i data-tago-guide="mark" aria-hidden="true">?</i> Tago</span></button>
+    </div>`;
   document.body.append(box);
 
   const el=id=>box.querySelector(`[data-tago-guide="${id}"]`);
@@ -105,6 +126,82 @@
   const sameText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
   let chosen=null, lastFocus="", activeStep=1, frame=0, reveal=false, attempt=null, priorTable=false, loadedUntil=0;
   let checkKey="", checkValue=null, checkTimer=0, checkRevision=0, checkPending=false;
+  const actor=box.querySelector(".tago-actor");
+  const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
+  let paused=false, gestureTimer=0, dialogTimer=0, gestureVersion=0, idleCursor=0;
+  let lastMood="", lastCelebratedGraph="", lastCelebratedRun="";
+  try{paused=localStorage.getItem("tagolab-tago-motion")==="off";}catch{}
+
+  function motionOff(){return paused||reduceMotion.matches||document.hidden;}
+  function syncMotion(){
+    box.dataset.motion=motionOff()?"off":"on";
+    const button=el("motion");
+    button.setAttribute("aria-pressed",String(paused));
+    const label=paused?"Reanudar animaciones":"Pausar animaciones";
+    button.title=label;button.setAttribute("aria-label",label);
+    const icon=button.querySelector("path");
+    icon.setAttribute("d",paused?"M7 5l8 5-8 5z":"M7 5v10m6-10v10");
+    if(motionOff()){++gestureVersion;clearTimeout(gestureTimer);actor.removeAttribute("data-gesture");}
+  }
+
+  function voiceLine(words,brief=false){
+    clearTimeout(dialogTimer);
+    for(const key of ["actor-aside","mini-speech"]){
+      const node=el(key);
+      sameText(node,words);
+      node.hidden=!words||(key==="actor-aside"?!reveal:reveal);
+    }
+    if(words)dialogTimer=setTimeout(()=>{
+      el("actor-aside").hidden=el("mini-speech").hidden=true;
+    },brief?3300:4700);
+  }
+
+  function pose(kind,duration=2300){
+    if(motionOff()||box.hidden)return;
+    const rev=++gestureVersion;
+    clearTimeout(gestureTimer);actor.removeAttribute("data-gesture");
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(rev!==gestureVersion||motionOff()||box.hidden)return;
+      actor.dataset.gesture=kind;
+      gestureTimer=setTimeout(()=>{
+        if(rev===gestureVersion)actor.removeAttribute("data-gesture");
+      },duration);
+    }));
+  }
+
+  const idle=[
+    {move:"shift",ms:2200,line:"Cuando quieras, seguimos."},
+    {move:"stretch",ms:2850,line:"Me estiro un poco…"},
+    {move:"wave",ms:2250,line:"Estoy acá si necesitás una mano."},
+    {move:"rest",ms:2700,line:"Hago una pausa mientras revisás."},
+    {move:"cap",ms:2250,line:"Listo, seguimos cuando quieras."},
+    {move:"point",ms:2300,line:"Podés volver al paso anterior si querés."}
+  ];
+  function idleLoop(){
+    setTimeout(()=>{
+      if(!motionOff()&&!box.hidden&&!taskBusy&&!tagoPlotRunning&&!actor.dataset.gesture&&el("mini-speech").hidden&&el("actor-aside").hidden){
+        const entry=idle[idleCursor++%idle.length];
+        pose(entry.move,entry.ms);
+        if(reveal || idleCursor%3===2)voiceLine(entry.line,true);
+      }
+      idleLoop();
+    },8500+(idleCursor%4)*1100);
+  }
+  function react(s,state){
+    if(state.tone!==lastMood){
+      lastMood=state.tone;
+      if(state.tone==="attention")pose("rest",2100);
+      if(state.tone==="teach")pose("point",2000);
+      if(state.tone==="wait")pose("think",2100);
+    }
+    if(s.plot==="ok"&&s.graphVersion&&s.graphVersion!==lastCelebratedGraph){
+      lastCelebratedGraph=s.graphVersion;
+      pose("celebrate",2600);voiceLine("¡Buen gráfico! Ya lo podés revisar y descargar.");
+    }else if(s.analysis==="ok"&&!s.analysisError&&s.analysisVersion&&s.analysisVersion!==lastCelebratedRun){
+      lastCelebratedRun=s.analysisVersion;
+      pose("celebrate",2350);voiceLine("¡Bien! Salió el análisis. Ahora miremos los resultados.");
+    }
+  }
 
   function setArt(){
     const photo=new Image();
@@ -180,7 +277,9 @@
         plotHint="El gráfico está listo en PNG. WebR no pudo producir el SVG en esta sesión.";
     }
     if(!currentTable&&!busy&&status&&!/Sesión de R activa/.test(status))analysisError=status.slice(0,240);
-    return {hasTable:currentTable,loadedJustNow:Date.now()<loadedUntil,busy,plotBusy:tagoPlotRunning,activeStep,domain:checkValue,domainWaiting:checkPending,transform,setupMessage,subsampleMessage,dirtySheet:sheetEdits.size>0,analysis,analysisError,plot,plotHint};
+    const lastAnalysis=tagoTrace.steps.findLast(x=>x.kind==="Análisis guiado");
+    const lastGraph=tagoTrace.steps.findLast(x=>x.kind==="Gráfico personalizado");
+    return {hasTable:currentTable,loadedJustNow:Date.now()<loadedUntil,busy,plotBusy:tagoPlotRunning,activeStep,domain:checkValue,domainWaiting:checkPending,transform,setupMessage,subsampleMessage,dirtySheet:sheetEdits.size>0,analysis,analysisError,plot,plotHint,analysisVersion:lastAnalysis,graphVersion:lastGraph?.at||lastGraph?.code};
   }
 
   const actions={
@@ -213,8 +312,8 @@
       state=mk(chosen,"teach","Estás repasando la guía",msg,["data","setup","advanced","run","plot"][chosen-1]);
     }
     rendered=state;box.dataset.tone=state.tone;
-    for(const dot of box.querySelectorAll(".tago-guide-dot"))sameText(dot,marks[state.tone]);
-    sameText(el("phase"),phase[state.tone]);
+    sameText(el("mark"),marks[state.tone]);
+    react(s,state);
     el("launch").setAttribute("aria-label",(reveal?"Plegar":"Abrir")+" la guía de Tago · "+phase[state.tone]);
     sameText(el("state-label"),state.label);sameText(el("state-text"),state.text);
     const lesson=steps[state.step-1];sameText(lessonTitle,state.step+". "+lesson[1]);
@@ -232,7 +331,9 @@
   }
   function schedule(){if(!frame)frame=requestAnimationFrame(render);}
   function toggle(open,focus=false){
-    reveal=open;panel.hidden=!open;el("launch").setAttribute("aria-expanded",String(open));
+    reveal=open;panel.hidden=!open;box.dataset.open=String(open);el("launch").setAttribute("aria-expanded",String(open));
+    el("actor-aside").hidden=el("mini-speech").hidden=true;
+    if(open)pose("wave",1900);
     if(!open&&focus)el("launch").focus();
     schedule();
   }
@@ -244,6 +345,12 @@
     if(kind==="launch")toggle(!reveal);
     if(kind==="close")toggle(false,true);
     if(kind==="follow"){chosen=null;schedule();}
+    if(kind==="motion"){
+      paused=!paused;
+      try{localStorage.setItem("tagolab-tago-motion",paused?"off":"on");}catch{}
+      syncMotion();
+      if(!paused)pose("wave",1700);
+    }
     if(kind==="side"){
       box.dataset.side=box.dataset.side==="left"?"right":"left";
       try{localStorage.setItem("tagolab-tago-guide-side",box.dataset.side);}catch{}
@@ -278,5 +385,9 @@
   const observer=new MutationObserver(schedule);
   for(const id of ["status","engine-status","progress","data-status","analysis-warning","subsamples-review","unit-preview","results-empty","plot-custom-status","plot-custom-help","plot-r-code","plot-custom-output","plot-build"])
     if($(id))observer.observe($(id),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","disabled"]});
+  document.addEventListener("visibilitychange",syncMotion);
+  reduceMotion.addEventListener("change",syncMotion);
+  syncMotion();
+  idleLoop();
   schedule();
 })();
