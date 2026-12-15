@@ -116,7 +116,6 @@ function updateTagoPlotContext() {
   pf("y").placeholder=q.comp?"Cantidad o porcentaje":column(q.cy)||ctx.response;
   const notes=[];
   if(q.missing)notes.push(q.missing);
-  if(tagoPlotMade)notes.push("Hasta que se actualice, la imagen muestra el último gráfico generado.");
   const n=new Intl.NumberFormat("es-AR").format(Number(ctx.n));
   notes.push(n+(ctx.averaged?" observaciones después de promediar submuestras.":" observaciones en el análisis."));
   if(q.cy)notes.push("La otra variable Y se muestra en su escala original, con las mismas unidades preparadas.");
@@ -125,7 +124,7 @@ function updateTagoPlotContext() {
   if(!q.fit)notes.push("La tendencia solo está disponible en Dispersión XY y XY con línea.");
   if(!q.measure)notes.push(q.type==="stacked100"?"La escala es siempre porcentaje.":"Conteo o porcentaje solo aplica a gráficos de composición.");
   if(q.type==="paired")notes.push("Solo se unen mediciones de la misma unidad.");
-  pf("custom-status").textContent=notes.join(" ");
+  pf("custom-help").textContent=notes.join(" ");
   syncTagoPlotControls();
 }
 function buildCustomTagoPlot(ctx) {
