@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="marcas.css">
 <link rel="stylesheet" href="navegacion.css?v=2">
 <link rel="stylesheet" href="pie-institucional.css?v=1">
-<link rel="stylesheet" href="lemarlab.css?v=17">
+<link rel="stylesheet" href="lemarlab.css?v=18-filas">
 <link rel="stylesheet" href="tagolab-entrada.css?v=3">
 </head>
 <body class="lab">
@@ -42,7 +42,7 @@
 </div>
 <main class="lab-layout">
  <section class="lab-card lab-data" aria-labelledby="lab-data">
-  <h2 id="lab-data">Datos e imágenes</h2>
+  <h2 id="lab-data">1. Cargá y revisá los datos</h2>
   <div class="lab-file-group">
   <label>Tabla CSV o Excel <input id="lab-file" type="file" accept=".csv,.xls,.xlsx,text/csv"></label>
   <label id="lab-sheet-field" hidden>Hoja de Excel <select id="lab-sheet"></select></label>
@@ -50,6 +50,16 @@
   <div class="lab-buttons"><button id="lab-load" type="button">Cargar tabla</button><button id="lab-example" type="button">Probar con datos de ejemplo</button></div>
   <p id="lab-data-status">Esperando una tabla. La primera fila debe contener los encabezados.</p>
   </div>
+  <details class="lab-sheet-preview" id="lab-sheet-preview" hidden>
+   <summary>Ver y editar tabla</summary>
+   <p>Los cambios se guardan en esta sesión, no en tu archivo original. Aplicá los cambios antes de analizar.</p>
+   <div class="lab-sheet-scroll" tabindex="0" role="region" aria-label="Vista de la tabla importada"><table id="lab-sheet-table"></table></div>
+   <div class="lab-buttons">
+    <button type="button" id="lab-sheet-prev">Anterior</button><span id="lab-sheet-page"></span><button type="button" id="lab-sheet-next">Siguiente</button>
+    <button type="button" id="lab-sheet-apply" disabled>Aplicar cambios</button><button type="button" id="lab-sheet-reset" disabled>Descartar cambios pendientes</button><button type="button" id="lab-sheet-export">Descargar tabla (CSV para Excel)</button>
+   </div>
+   <p id="lab-sheet-status" role="status"></p>
+  </details>
   <div class="lab-file-group">
   <label>Adjuntar imágenes <input id="lab-images" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
   <p id="lab-image-status">Adjuntá PNG, JPEG o WebP para previsualizarlos. El análisis guiado trabaja con los datos de la tabla.</p>
@@ -74,18 +84,33 @@ title("Imagen adjunta")</pre>
   </div>
  </section>
  <section class="lab-card lab-analysis" aria-labelledby="lab-analysis">
-  <h2 id="lab-analysis">Análisis estadístico</h2>
+  <h2 id="lab-analysis">2. Configurá el análisis</h2>
   <form id="lab-form">
    <div class="lab-fields">
-    <label>Variable numérica <select id="lab-response" required></select></label>
+    <label>Variable a analizar <select id="lab-response" required></select></label>
     <label>Transformación <select id="lab-transform"><option value="">Escala original</option><option value="sqrt">Raíz de x + 0,5</option><option value="log">Log natural de x + 1</option><option value="asin">Arcoseno de raíz (proporción 0–1)</option><option value="percent">Arcoseno de raíz (porcentaje 0–100)</option></select></label>
     <label>Tratamiento <select id="lab-treatment" required></select></label>
     <label>Bloque <select id="lab-block"><option value="">Sin bloque</option></select></label>
-    <label>Separar por <select id="lab-stratum"><option value="">Sin separar</option></select></label>
-    <label>Prueba <select id="lab-method"><option value="anova">ANOVA</option><option value="duncan">ANOVA y Duncan</option><option value="tukey">ANOVA y Tukey</option><option value="lsd">ANOVA y LSD de Fisher</option><option value="kruskal">Kruskal–Wallis</option><option value="factorial">ANOVA factorial A × B</option><option value="split">Parcelas divididas</option><option value="repeated">Medidas repetidas · modelo mixto</option></select></label>
+    <label>Analizar por separado según <select id="lab-stratum"><option value="">Sin separar</option></select></label>
+    <label>Prueba <select id="lab-method"><option value="anova">ANOVA</option><option value="descriptive">Solo descriptivos</option><option value="duncan">ANOVA y Duncan</option><option value="tukey">ANOVA y Tukey</option><option value="lsd">ANOVA y LSD de Fisher</option><option value="kruskal">Kruskal–Wallis</option><option value="factorial">ANOVA factorial A × B</option><option value="split">Parcelas divididas</option><option value="repeated">Medidas repetidas · modelo mixto</option></select></label>
     <label id="lab-factor-field" hidden><span id="lab-factor-label">Segundo factor (B)</span> <select id="lab-factor"><option value="">Elegí una columna</option></select></label>
     <label id="lab-plot-id-field" hidden><span id="lab-plot-id-label">Identificador de parcela principal</span> <select id="lab-plot-id"><option value="">Elegí una columna</option></select><small id="lab-unit-help"></small></label>
+    <label id="lab-unit-mode-field">Unidad experimental
+     <select id="lab-unit-mode" required>
+      <option value="">Elegí la unidad</option>
+      <option value="independent">Cada registro es una unidad independiente</option>
+      <option value="column">Identificar por columna (maceta, parcela, planta, etc.)</option>
+      <option value="row">Fila de macetas (a partir de Posición)</option>
+     </select>
+    </label>
+    <label id="lab-unit-column-field" hidden><span id="lab-unit-column-label">ID de unidad experimental</span>
+     <select id="lab-unit-column"><option value="">Elegí una columna</option></select>
+    </label>
     <label>Nivel α <input id="lab-alpha" type="number" value="0.05" min="0.001" max="0.2" step="0.001" required></label>
+   </div>
+   <div id="lab-unit-options" hidden>
+    <label><input id="lab-unit-aggregate" type="checkbox"> Promediar las submuestras de cada unidad antes del análisis</label>
+    <p id="lab-unit-description"></p>
    </div>
    <details class="lab-batch-picker"><summary>Analizar más variables <span id="lab-batch-count"></span></summary><div id="lab-batch" role="group" aria-label="Variables adicionales"></div></details>
    <p id="lab-assumption-note">El ANOVA incluye automáticamente Shapiro–Wilk sobre los residuos y Levene centrado en la mediana.</p>
@@ -120,6 +145,6 @@ print(imagenes)</textarea></label>
 <script src="navegacion.js?v=7"></script>
 <script src="pie-institucional.js?v=2"></script>
 <script src="tagolab-entrada.js" defer></script>
-<script src="lemarlab.js?v=12" defer></script>
+<script src="lemarlab.js?v=13-filas" defer></script>
 <script src="regreso-pv.js?v=1" defer></script></body>
 </html>

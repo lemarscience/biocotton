@@ -6,6 +6,9 @@ const choices = ["response", "treatment", "block", "stratum"];
 const run = get("run");
 let enginePromise;
 let currentTable = false;
+let tableColumns = [], tableClasses = [];
+let tableRows = 0, sheetPage = 0;
+const sheetSize = 20, sheetEdits = new Map();
 let imagePaths = [];
 let previews = [];
 let lastOutput = "";
@@ -53,7 +56,8 @@ async function task(message, action) {
   } finally {
     get("progress").hidden = true;
     controls.forEach((control, index) => { control.disabled = disabled[index]; });
-    run.disabled = !currentTable || !get("response").options.length;
+    run.disabled = !currentTable || !get("response").options.length || sheetEdits.size > 0;
+    syncSheetButtons();
     get("download").disabled = !lastOutput;
   }
 }
@@ -79,25 +83,34 @@ async function importTable(engine, expression) {
     if (!nrow(candidato) || ncol(candidato) < 2L) stop("Se necesita una tabla con datos y al menos dos columnas.")
     if (anyDuplicated(names(candidato)) || any(!nzchar(names(candidato)))) stop("Cada columna necesita un encabezado único.")
     datos <- candidato
-    c(as.character(nrow(datos)), names(datos), ifelse(vapply(datos, is.numeric, logical(1)), "numeric", "other"))
+    c(as.character(nrow(datos)), names(datos), ifelse(vapply(datos, is.numeric, logical(1)), "numeric", "other"),
+      vapply(datos, function(x) class(x)[1], ""))
   `);
   let metadata;
   try { metadata = await info.toArray(); }
   finally { await engine.destroy(info); }
-  const count = (metadata.length - 1) / 2;
+  const count = (metadata.length - 1) / 3;
   const columns = metadata.slice(1, 1 + count);
-  for (const id of [...choices, "factor", "plot-id"]) {
+  tableColumns = columns;
+  tableClasses = metadata.slice(1 + 2 * count);
+  tableRows = Number(metadata[0]);
+  sheetPage = 0;
+  sheetEdits.clear();
+  for (const id of [...choices, "factor", "plot-id", "unit-column"]) {
     const select = get(id);
     select.replaceChildren();
-    if (id === "factor" || id === "plot-id") select.add(new Option("Elegí una columna", ""));
+    if (["factor", "plot-id", "unit-column"].includes(id)) select.add(new Option("Elegí una columna", ""));
     if (id === "block" || id === "stratum") select.add(new Option(id === "block" ? "Sin bloque" : "Sin separar", ""));
     columns.forEach((column,index) => {
       if (id !== "response" || metadata[1+count+index] === "numeric") select.add(new Option(column, String(index+1)));
     });
-    const suggested = {treatment:"tratamiento",block:"bloque",stratum:"suelo"}[id];
+    const suggested = {treatment:"tratamiento",block:"bloque"}[id];
     const match = columns.findIndex(column => column.trim().toLowerCase() === suggested);
     if (match >= 0) select.value = String(match+1);
   }
+  get("unit-mode").value = "";
+  get("unit-aggregate").checked = false;
+  get("method").onchange();
   const reserved = new Set(choices.slice(1).map(id => get(id).value));
   const response = Array.from(get("response").options).find(option => !reserved.has(option.value));
   if (response) get("response").value = response.value;
@@ -113,7 +126,118 @@ async function importTable(engine, expression) {
   get("batch").closest("details").open = false;
   currentTable = true;
   get("data-status").textContent = metadata[0] + " filas · " + count + " columnas";
+  get("sheet-preview").hidden = false;
+  get("sheet-status").textContent = "";
+  await renderSheet(engine);
 }
+
+function syncSheetButtons() {
+  get("sheet-prev").disabled = sheetPage === 0;
+  get("sheet-next").disabled = (sheetPage + 1) * sheetSize >= tableRows;
+  get("sheet-apply").disabled = get("sheet-reset").disabled = !sheetEdits.size;
+  get("sheet-export").disabled = !currentTable || !!sheetEdits.size;
+}
+
+async function renderSheet(engine) {
+  const first = sheetPage * sheetSize + 1;
+  const last = Math.min(first + sheetSize - 1, tableRows);
+  const cols = tableColumns.length;
+  const vector = await engine.evalR(`unlist(lapply(seq.int(${first},${last}), function(i)
+    vapply(datos, function(x) if (is.na(x[i])) "" else as.character(x[i]), "")), use.names=FALSE)`);
+  let cells;
+  try { cells = await vector.toArray(); } finally { await engine.destroy(vector); }
+  const table = get("sheet-table");
+  table.replaceChildren();
+  const header = table.createTHead().insertRow();
+  for (const name of ["Registro", ...tableColumns]) {
+    const th = document.createElement("th"); th.scope = "col"; th.textContent = name; header.append(th);
+  }
+  const body = table.createTBody();
+  for (let row = first; row <= last; row++) {
+    const tr = body.insertRow();
+    const th = document.createElement("th"); th.scope = "row"; th.textContent = row; tr.append(th);
+    for (let j = 0; j < cols; j++) {
+      const col = j + 1, key = row + ":" + col, cls = tableClasses[j];
+      const value = cells[(row - first) * cols + j], cell = tr.insertCell();
+      if (!["numeric","integer","character","logical"].includes(cls)) {
+        cell.textContent = value;
+        cell.title = "Solo lectura (" + cls + ")";
+        continue;
+      }
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = sheetEdits.get(key)?.value ?? value;
+      input.spellcheck = false;
+      if (["numeric","integer"].includes(cls)) input.inputMode = "decimal";
+      input.setAttribute("aria-label", tableColumns[j] + ", registro " + row);
+      input.oninput = () => {
+        if (input.value === value) sheetEdits.delete(key);
+        else sheetEdits.set(key, {row, col, value:input.value});
+        get("sheet-status").textContent = sheetEdits.size ? sheetEdits.size + " cambios pendientes." : "";
+        run.disabled = !!sheetEdits.size || !get("response").options.length;
+        syncSheetButtons();
+      };
+      cell.append(input);
+    }
+  }
+  get("sheet-page").textContent = first + "–" + last + " de " + tableRows;
+}
+function navigateSheet(step) {
+  task("Mostrando registros…", async engine => {
+    const next = sheetPage + step;
+    if (next < 0 || next * sheetSize >= tableRows) return;
+    const previous = sheetPage;
+    sheetPage = next;
+    try { await renderSheet(engine); } catch (e) { sheetPage = previous; throw e; }
+  });
+}
+get("sheet-prev").onclick = () => navigateSheet(-1);
+get("sheet-next").onclick = () => navigateSheet(1);
+get("sheet-reset").onclick = () => task("Descartando cambios pendientes…", async engine => {
+  sheetEdits.clear();
+  await renderSheet(engine);
+  get("sheet-status").textContent = "No quedan cambios pendientes.";
+});
+get("sheet-apply").onclick = () => task("Validando cambios de la tabla…", async engine => {
+  const values = Array.from(sheetEdits.values(), ({row,col,value}) => {
+    const cls = tableClasses[col-1], clean = value.trim();
+    let literal = "NA";
+    if (clean) {
+      if (["numeric","integer"].includes(cls)) {
+        const normalized = clean.replace(",", ".");
+        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized) || !Number.isFinite(Number(normalized)))
+          throw new Error("Registro " + row + ", " + tableColumns[col-1] + ": ingresá un número válido.");
+        literal = String(Number(normalized));
+      } else if (cls === "logical") {
+        if (!/^(?:true|false|verdadero|falso)$/i.test(clean)) throw new Error("Registro " + row + ", " + tableColumns[col-1] + ": ingresá Verdadero o Falso.");
+        literal = /^(true|verdadero)$/i.test(clean) ? "TRUE" : "FALSE";
+      } else literal = rString(value);
+    }
+    return `copia[[${col}]][${row}] <- ${literal}`;
+  });
+  await engine.evalRVoid('datos <- local({ copia <- datos;\n' + values.join('\n') + '\ncopia })');
+  sheetEdits.clear();
+  await renderSheet(engine);
+  get("sheet-status").textContent = "Cambios aplicados a la tabla de esta sesión.";
+  get("data-status").textContent = tableRows + " filas · " + tableColumns.length + " columnas · editada en sesión";
+});
+
+get("sheet-export").onclick = () => task("Preparando la copia de la tabla…", async engine => {
+  const dest = "/tmp/tagolab-export.csv";
+  await engine.evalRVoid(`local({
+    copia <- datos
+    proteger <- function(x) ifelse(!is.na(x) & grepl("^[[:space:]]*[=+@-]|^[\\\\t\\\\r\\\\n]", x), paste0("'", x), x)
+    names(copia) <- proteger(names(copia))
+    copia[] <- lapply(copia, function(x) if (is.character(x)) proteger(x) else x)
+    write.csv2(copia, "${dest}", row.names=FALSE, na="", fileEncoding="UTF-8")
+  })`);
+  try {
+    const bytes = await engine.FS.readFile(dest);
+    const url = URL.createObjectURL(new Blob(["\uFEFF", bytes], {type:"text/csv;charset=utf-8"}));
+    const a = document.createElement("a"); a.href = url; a.download = "TagoLab-tabla.csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  } finally { await engine.FS.unlink(dest); }
+});
 
 let workbook;
 const isExcel = file => file && /\.xlsx?$/i.test(file.name);
@@ -164,6 +288,8 @@ get("load").onclick = () => {
 get("example").onclick = () => task("Preparando datos de ejemplo…", async engine => {
   await loadTable(engine, new TextEncoder().encode(example), "comma");
   get("data-status").textContent += " · Datos simulados para practicar";
+  get("unit-mode").value = "independent";
+  get("unit-mode").onchange();
 });
 
 get("images").onchange = () => {
@@ -192,12 +318,44 @@ get("images").onchange = () => {
   });
 };
 
+const matchColumn = (...aliases) => tableColumns.findIndex(column =>
+  aliases.includes(column.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/_/g," "))) + 1;
+
+function syncUnit() {
+  const special = ["split", "repeated"].includes(get("method").value);
+  const mode = get("unit-mode").value;
+  const chooseId = !special && ["column","row"].includes(mode);
+  get("unit-mode-field").hidden = special;
+  get("unit-mode").required = !special;
+  get("unit-column-field").hidden = !chooseId;
+  get("unit-column").required = chooseId;
+  get("unit-options").hidden = !(chooseId || special);
+  get("unit-column-label").textContent = mode === "row" ? "Columna de posición" : "Columna con ID de unidad experimental";
+  get("unit-description").textContent = special
+    ? "Si hay submuestras, el promedio se calcula por unidad y momento, o por parcela principal y nivel del factor B."
+    : mode === "row"
+    ? "Ejemplo: con Bloque 3, F1 a F10 se agrupan en 3F. Si no elegís Bloque, usá códigos completos como 3F1. Para una columna que ya dice Fila, elegí «Identificar por columna»."
+    : "Elegí la columna que identifica qué unidad recibió el tratamiento. Si hay bloques, los IDs se distinguen dentro de cada bloque.";
+}
+get("unit-mode").onchange = () => {
+  const mode = get("unit-mode").value;
+  const suggested = mode === "row" ? matchColumn("posicion", "posicion maceta", "codigo maceta")
+    : matchColumn("unidad experimental", "id unidad", "unidad", "fila");
+  get("unit-column").value = suggested ? String(suggested) : "";
+  get("unit-aggregate").checked = mode === "row";
+  syncUnit();
+};
+
 get("method").onchange = () => {
   const split = get("method").value === "split";
   const repeated = get("method").value === "repeated";
   const factorial = split || repeated || get("method").value === "factorial";
   get("factor-field").hidden = !factorial;
   get("factor").required = factorial;
+  if (!split && !repeated && factorial && !get("factor").value) {
+    const soil = matchColumn("suelo", "sustrato");
+    if (soil && soil !== Number(get("stratum").value)) get("factor").value = String(soil);
+  }
   get("plot-id-field").hidden = !(split || repeated);
   get("plot-id").required = split || repeated;
   get("factor-label").textContent = repeated ? "Momento de medición" : "Segundo factor (B)";
@@ -205,6 +363,7 @@ get("method").onchange = () => {
   get("unit-help").textContent = repeated ? "Una fila por unidad y momento. El momento se modela como categoría." :
     "El tratamiento es el factor de parcela principal. El factor B se aplica en las subparcelas.";
   get("assumption-note").hidden = split || repeated || get("method").value === "kruskal";
+  syncUnit();
 };
 
 get("batch").onchange = () => {
@@ -222,10 +381,16 @@ function analysisScript(response, batch) {
   const factorial = split || repeated || method === "factorial";
   const factor = factorial ? Number(get("factor").value) : 0;
   const plotId = split || repeated ? Number(get("plot-id").value) : 0;
+  const unitMode = split || repeated ? "" : get("unit-mode").value;
+  const unitColumn = split || repeated ? plotId : ["column","row"].includes(unitMode) ? Number(get("unit-column").value) : 0;
+  const aggregateUnits = unitColumn && get("unit-aggregate").checked;
+  if (!(split || repeated) && !unitMode) throw new Error("Elegí la unidad experimental o confirmá que cada registro es independiente.");
+  if (["column","row"].includes(unitMode) && !unitColumn) throw new Error("Elegí la columna que identifica la unidad experimental.");
   if (factorial && !factor) throw new Error("Elegí el segundo factor.");
   if ((split || repeated) && !plotId) throw new Error("Elegí el identificador de la unidad experimental.");
   if (method === "kruskal" && block) throw new Error("Para Kruskal–Wallis, seleccioná «Sin bloque» si los grupos son independientes.");
-  indexes.push(factor, plotId);
+  if (factor && factor === stratum) throw new Error("No uses la misma columna como segundo factor y para separar los análisis.");
+  indexes.push(factor, plotId, plotId ? 0 : unitColumn);
   const selected = indexes.filter(Boolean);
   if (new Set(selected).size !== selected.length) throw new Error("Elegí columnas diferentes para la variable, el tratamiento, el bloque y la condición.");
   const alpha = Number(get("alpha").value);
@@ -281,14 +446,60 @@ function analysisScript(response, batch) {
     parcela = ${plotId ? "factor(datos[[" + plotId + "]])" : "1L"}, condicion)
   tabla$fila <- seq_len(nrow(datos))
   tabla <- tabla[complete.cases(tabla) & is.finite(tabla$y), , drop = FALSE]
+  ${unitColumn ? `
+  origen <- trimws(as.character(datos[[${unitColumn}]]))
+  ${unitMode === "row" ? `
+  origen <- toupper(origen)
+  patron <- ${block ? '"^([0-9]*)([A-Z]+)[0-9]+$"' : '"^([0-9]+)([A-Z]+)[0-9]+$"'}
+  if (any(!grepl(patron, origen[tabla$fila]) | is.na(origen[tabla$fila])))
+    stop("La posición debe tener formato F6 con Bloque seleccionado, o 3F6 con el bloque incluido. Si tu columna ya indica la fila, elegí Identificar por columna.")
+  ${block ? `
+  prefijo <- sub(patron, "\\\\1", origen[tabla$fila])
+  bloque_texto <- trimws(as.character(tabla$bloque))
+  if (any(nzchar(prefijo) & grepl("^[0-9]+$", bloque_texto) & suppressWarnings(as.integer(prefijo)) != suppressWarnings(as.integer(bloque_texto)), na.rm=TRUE))
+    stop("El bloque del código de posición no coincide con la columna Bloque.")
+  origen <- sub(patron, "\\\\2", origen)
+  ` : `origen <- sub(patron, "\\\\1\\\\2", origen)`}
+  ` : ""}
+  id <- origen[tabla$fila]
+  if (any(is.na(id) | !nzchar(id))) stop("Hay registros válidos sin ID de unidad experimental.")
+  bloque_id <- as.character(tabla$bloque)
+  clave <- paste0(nchar(bloque_id), ":", bloque_id, id)
+  ${split || repeated ? `
+  unidades <- unique(data.frame(clave, tratamiento=tabla$tratamiento, condicion=tabla$condicion))
+  if (anyDuplicated(unidades$clave)) stop("La unidad debe mantener el mismo tratamiento y estrato.")
+  clave <- paste0(nchar(clave), ":", clave, as.character(tabla$factorB))
+  ` : ""}
+  miembros <- unname(split(seq_len(nrow(tabla)), clave))
+  compatibles <- vapply(miembros, function(i)
+    nrow(unique(tabla[i, c("tratamiento","factorB","condicion"), drop=FALSE])) == 1L, logical(1))
+  if (any(!compatibles)) stop("Una misma unidad tiene tratamientos, factores o estratos distintos. Revisá el ID o el tipo de diseño.")
+  if (any(lengths(miembros)>1L) && !${aggregateUnits ? "TRUE" : "FALSE"})
+    stop("Hay submuestras con el mismo ID. Confirmá el promedio o elegí la unidad correcta.")
+  tabla$n_submuestras <- rep(1L, nrow(tabla))
+  tabla$origen <- as.list(tabla$fila)
+  if (length(miembros)) {
+    original <- tabla
+    tabla <- original[vapply(miembros, function(i) i[1L], integer(1)), , drop=FALSE]
+    tabla$y <- vapply(miembros, function(i) mean(original$y[i]), numeric(1))
+    tabla$n_submuestras <- lengths(miembros)
+    tabla$origen <- lapply(miembros, function(i) original$fila[i])
+  }
+  ` : ""}
   ajuste <- function(grupo) {
     grupo <- droplevels(grupo)
+    ${unitMode || unitColumn ? `
+    n_registros <- ${unitColumn ? "sum(grupo$n_submuestras)" : "nrow(grupo)"}
+    nota_unidades <- sprintf("%d registros válidos · %d ${split || repeated ? "observaciones por unidad y nivel" : "unidades experimentales"}${unitColumn ? "" : " (cada registro es independiente)"}", n_registros, nrow(grupo))
+    cat(nota_unidades, "\\n")
+    emitir("aviso", nivel, nota_unidades)
+    ` : ""}
     ${transformation ? `x <- grupo$y
     if (any(${transformation[1]})) stop("Hay valores fuera del dominio de la transformación elegida.")
     grupo$y <- ${transformation[0]}` : ""}
     agrupacion <- ${factor ? 'interaction(grupo$tratamiento, grupo$factorB, sep=" × ", drop=TRUE)' : 'grupo$tratamiento'}
     muestras <- split(grupo$y, agrupacion)
-    if (nlevels(grupo$tratamiento) < 2) stop("Se requieren al menos dos tratamientos.")
+    ${method === "descriptive" ? "" : 'if (nlevels(grupo$tratamiento) < 2) stop("Se requieren al menos dos tratamientos.")'}
     ${factor ? 'if (nlevels(grupo$factorB) < 2 || any(table(grupo$tratamiento,grupo$factorB)==0)) stop("El factorial requiere al menos dos niveles por factor y todas las combinaciones A × B.")' : ""}
     resumen <- t(vapply(muestras, function(x) c(n=length(x), media=mean(x),
       DE=sd(x), EE=sd(x)/sqrt(length(x)), mediana=median(x),
@@ -307,6 +518,7 @@ function analysisScript(response, batch) {
         ggplot2::theme(axis.text.x=ggplot2::element_text(angle=30,hjust=1))
       exportar_grafico(distribucion,"Diagrama de caja con observaciones",nivel)
     }
+    ${method === "descriptive" ? "return(invisible(NULL))" : ""}
     ${repeated ? `
     grupo$unidad <- interaction(grupo$bloque,grupo$parcela,drop=TRUE)
     unidades <- unique(grupo[c("unidad","tratamiento")])
@@ -413,7 +625,7 @@ function analysisScript(response, batch) {
         xlab="Bloque", ylab=paste("Media de", variable), trace.label="Tratamiento", main=titulo("Perfil por bloque"))
     otras <- setdiff(which(vapply(datos,is.numeric,logical(1))), c(${indexes.join(",")}))
     for (columna in ${batch ? "integer()" : "otras"}) {
-      x <- datos[[columna]][grupo$fila]
+      x <- ${unitColumn ? 'vapply(grupo$origen, function(i) { v <- datos[[columna]][i]; v <- v[is.finite(v)]; if (length(v)) mean(v) else NA_real_ }, numeric(1))' : 'datos[[columna]][grupo$fila]'}
       ok <- is.finite(x)
       if (length(unique(x[ok])) < 2) next
       plot(x[ok], grupo$y[ok], col=tonos[as.integer(grupo$tratamiento[ok])], pch=16,
@@ -897,6 +1109,7 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
 get("form").onsubmit = event => {
   event.preventDefault();
   task("Ejecutando el análisis…", async engine => {
+    if (sheetEdits.size) throw new Error("Aplicá o descartá los cambios pendientes antes de analizar.");
     const responses = [...new Set([get("response").value,...Array.from(get("batch").querySelectorAll(":checked"), input => input.value)])].map(Number);
     const script = responses.map(response => analysisScript(response,responses.length > 1)).join("\n\n");
     get("code").value = script;

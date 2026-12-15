@@ -154,3 +154,15 @@
  }
  @keyframes lab-logo-in { from { opacity: 0; transform: translateX(-7px) scale(.9); } }
 }
+
+.lab-sheet-preview { margin: 12px 0; }
+.lab-sheet-preview summary { cursor: pointer; font-weight: 700; }
+.lab-sheet-scroll { overflow: auto; max-height: 360px; border: 1px solid #62849a55; border-radius: 6px; }
+.lab-sheet-scroll table { border-collapse: separate; border-spacing: 0; width: 100%; }
+.lab-sheet-scroll th, .lab-sheet-scroll td { padding: 3px 6px; border-bottom: 1px solid #62849a40; text-align: left; white-space: nowrap; }
+.lab-sheet-scroll thead th { position: sticky; top: 0; z-index: 1; background: #173645; color: #fff; }
+.lab-sheet-scroll input { min-width: 7.5rem; width: 100%; font-size: .8rem; }
+.lab-sheet-preview .lab-buttons { align-items: center; flex-wrap: wrap; margin-top: 6px; }
+#lab-unit-options { margin: 7px 0; padding: 8px; border: 1px solid #62849a55; border-radius: 6px; }
+#lab-unit-options label { display: flex; align-items: center; gap: 6px; }
+#lab-unit-options p { margin: 4px 0 0; font-size: .78rem; }
