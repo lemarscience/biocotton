@@ -43,6 +43,7 @@ function startR() {
 
 async function task(message, action) {
   taskBusy = true;
+  cancelSheetDeletion();
   scheduleUnitPreview();
   const controls = [...document.querySelectorAll(".lab-layout :is(input,select,button,textarea)")];
   const disabled = controls.map(control => control.disabled);
@@ -63,6 +64,7 @@ async function task(message, action) {
     syncSheetButtons();
     get("download").disabled = !lastOutput;
     taskBusy = false;
+    syncStructureButtons();
     scheduleUnitPreview();
   }
 }
@@ -82,7 +84,7 @@ async function loadTable(engine, bytes, format) {
       fileEncoding = "UTF-8-BOM", na.strings = c("", "NA", "ND"))`);
 }
 
-async function importTable(engine, expression) {
+async function importTable(engine, expression, structure) {
   const info = await engine.evalR(`
     candidato <- ${expression}
     if (!nrow(candidato) || ncol(candidato) < 2L) stop("Se necesita una tabla con datos y al menos dos columnas.")
@@ -99,7 +101,7 @@ async function importTable(engine, expression) {
   tableColumns = columns;
   tableClasses = metadata.slice(1 + 2 * count);
   tableRows = Number(metadata[0]);
-  sheetPage = 0;
+  sheetPage = structure ? Math.max(0, Math.min(structure.page, Math.ceil(tableRows / sheetSize) - 1)) : 0;
   sheetEdits.clear();
   for (const id of [...choices, "factor", "plot-id", "unit-column"]) {
     const select = get(id);
@@ -129,6 +131,7 @@ async function importTable(engine, expression) {
   }));
   get("batch-count").textContent = "";
   get("batch").closest("details").open = false;
+  if (structure) restoreSheetAnalysis(structure.state);
   currentTable = true;
   get("data-status").textContent = metadata[0] + " filas · " + count + " columnas";
   get("sheet-preview").hidden = false;
@@ -141,6 +144,7 @@ function syncSheetButtons() {
   get("sheet-next").disabled = (sheetPage + 1) * sheetSize >= tableRows;
   get("sheet-apply").disabled = get("sheet-reset").disabled = !sheetEdits.size;
   get("sheet-export").disabled = !currentTable || !!sheetEdits.size;
+  syncStructureButtons();
 }
 
 async function renderSheet(engine) {
@@ -187,6 +191,7 @@ async function renderSheet(engine) {
     }
   }
   get("sheet-page").textContent = first + "–" + last + " de " + tableRows;
+  populateStructureSelectors(first,last);
 }
 function navigateSheet(step) {
   task("Mostrando registros…", async engine => {
@@ -227,6 +232,113 @@ get("sheet-apply").onclick = () => task("Validando cambios de la tabla…", asyn
   get("sheet-status").textContent = "Cambios aplicados a la tabla de esta sesión.";
   get("data-status").textContent = tableRows + " filas · " + tableColumns.length + " columnas · editada en sesión";
 });
+
+
+const sheetSelectionFields = [...choices,"factor","plot-id","unit-column"];
+function rememberSheetAnalysis() {
+  return {
+    fields: Object.fromEntries(sheetSelectionFields.map(id => [id,tableColumns[Number(get(id).value)-1]])),
+    mode: get("unit-mode").value,
+    aggregate: get("unit-aggregate").checked,
+    batch: Array.from(get("batch").querySelectorAll(":checked"), input => tableColumns[Number(input.value)-1]),
+    batchOpen: get("batch").closest("details").open
+  };
+}
+function restoreSheetAnalysis(state) {
+  get("unit-mode").value = state.mode;
+  get("unit-aggregate").checked = state.aggregate;
+  const assign = () => sheetSelectionFields.forEach(id => {
+    const col = tableColumns.indexOf(state.fields[id]);
+    get(id).value = col >= 0 ? String(col+1) : "";
+  });
+  assign();
+  get("method").onchange();
+  assign(); // No sustituir en silencio una columna que se acaba de borrar.
+  for (const input of get("batch").querySelectorAll("input")) input.checked = state.batch.includes(tableColumns[Number(input.value)-1]);
+  get("batch").closest("details").open = state.batchOpen;
+  get("batch").onchange();
+}
+
+function populateStructureSelectors(first,last) {
+  const rows = get("sheet-row"), cols = get("sheet-col");
+  const previous = rows.value, previousCol = cols.value;
+  rows.replaceChildren(...Array.from({length: last-first+1}, (_,i) => new Option("Fila " + (first+i), String(first+i))),new Option("Al final","end"));
+  cols.replaceChildren(...tableColumns.map(name => new Option(name,name)),new Option("Al final",""));
+  if ([...rows.options].some(option => option.value === previous)) rows.value = previous;
+  cols.value = tableColumns.includes(previousCol) ? previousCol : "";
+}
+function syncStructureButtons() {
+  const unavailable = !currentTable || !!sheetEdits.size || taskBusy;
+  for (const id of ["sheet-row","sheet-col","sheet-col-name","sheet-col-type","sheet-row-add","sheet-col-add"]) get(id).disabled = unavailable;
+  get("sheet-row-del").disabled = unavailable || tableRows <= 1 || !/^[0-9]+$/.test(get("sheet-row").value);
+  get("sheet-col-del").disabled = unavailable || tableColumns.length <= 2 || !tableColumns.includes(get("sheet-col").value);
+}
+
+function editSheetStructure(expression, message, page = sheetPage, after) {
+  if (sheetEdits.size || taskBusy || !currentTable) return;
+  const state = rememberSheetAnalysis();
+  task("Actualizando la tabla…", async engine => {
+    try { await importTable(engine,expression,{state,page}); }
+    catch (error) { get("sheet-status").textContent = error.message; throw error; }
+    after?.();
+    get("data-status").textContent += " · editada en sesión";
+    get("sheet-status").textContent = message;
+  });
+}
+let pendingSheetDeletion;
+function cancelSheetDeletion() {
+  pendingSheetDeletion = undefined;
+  get("sheet-delete-confirm").hidden = true;
+}
+function confirmSheetDeletion(question, action) {
+  pendingSheetDeletion = action;
+  get("sheet-delete-prompt").textContent = question + " El archivo original no cambia.";
+  get("sheet-delete-confirm").hidden = false;
+  get("sheet-delete-yes").focus();
+}
+get("sheet-delete-no").onclick = cancelSheetDeletion;
+get("sheet-delete-yes").onclick = () => {
+  const action = pendingSheetDeletion;
+  cancelSheetDeletion();
+  action?.();
+};
+get("sheet-row").onchange = get("sheet-col").onchange = () => {
+  cancelSheetDeletion();
+  syncStructureButtons();
+};
+get("sheet-row-add").onclick = () => {
+  const row = get("sheet-row").value === "end" ? tableRows+1 : Number(get("sheet-row").value);
+  if (!Number.isSafeInteger(row) || row < 1 || row > tableRows+1) return;
+  const expr = 'local({ i <- seq_len(nrow(datos)); d <- datos[c(i[i < ' + row + '], NA_integer_, i[i >= ' + row + ']),,drop=FALSE]; rownames(d)<-NULL; d })';
+  editSheetStructure(expr,"Se insertó una fila vacía en la posición " + row + ".",Math.floor((row-1)/sheetSize), () => { get("sheet-row").value = String(row); });
+};
+get("sheet-row-del").onclick = () => {
+  const row = Number(get("sheet-row").value);
+  if (!Number.isSafeInteger(row) || row < 1 || row > tableRows || tableRows <= 1) return;
+  confirmSheetDeletion("¿Borrar la fila " + row + " de esta sesión?", () =>
+    editSheetStructure('datos[-' + row + ',,drop=FALSE]',"Se borró la fila " + row + "."));
+};
+get("sheet-col-add").onclick = () => {
+  const field = get("sheet-col-name");
+  const name = field.value.trim();
+  if (!name) { get("sheet-status").textContent = "Escribí el nombre de la nueva columna."; field.focus(); return; }
+  if (tableColumns.includes(name)) { get("sheet-status").textContent = "Ya existe una columna con ese nombre."; field.focus(); return; }
+  const selected = tableColumns.indexOf(get("sheet-col").value);
+  const index = selected < 0 ? tableColumns.length : selected;
+  const n = tableColumns.length;
+  const seq = Array.from({length:n},(_,i)=>i+1);
+  seq.splice(index,0,n+1);
+  const blank = get("sheet-col-type").value === "numeric" ? "NA_real_" : "NA_character_";
+  const expr = 'local({ d<-datos; d[[ncol(d)+1L]] <- rep(' + blank + ',nrow(d)); names(d)[ncol(d)] <- ' + rString(name) + '; d[,c(' + seq.join(",") + '),drop=FALSE] })';
+  editSheetStructure(expr,"Se insertó la columna «" + name + "».",sheetPage, () => { field.value = ""; get("sheet-col").value = name; });
+};
+get("sheet-col-del").onclick = () => {
+  const name = get("sheet-col").value;
+  const col = tableColumns.indexOf(name)+1;
+  if (!col || tableColumns.length <= 2) return;
+  confirmSheetDeletion("¿Borrar la columna «" + name + "» de esta sesión?", () =>
+    editSheetStructure('datos[,-' + col + ',drop=FALSE]',"Se borró la columna «" + name + "»."));
+};
 
 get("sheet-export").onclick = () => task("Preparando la copia de la tabla…", async engine => {
   const dest = "/tmp/tagolab-export.csv";
@@ -1244,3 +1356,66 @@ get("download-code").onclick = () => {
 window.addEventListener("pagehide", event => {
   if (!event.persisted) previews.forEach(url => URL.revokeObjectURL(url));
 });
+
+
+(() => {
+  const editor = get("sheet-preview");
+  const button = get("sheet-fullscreen");
+  const expandedClass = "lab-sheet-expanded";
+  const isExpanded = () => document.fullscreenElement === editor || editor.classList.contains(expandedClass);
+  const sync = () => {
+    const expanded = isExpanded();
+    button.setAttribute("aria-pressed", String(expanded));
+    button.textContent = expanded ? "Salir de pantalla completa" : "Pantalla completa";
+  };
+  async function leave() {
+    if (document.fullscreenElement === editor) {
+      try { await document.exitFullscreen(); } catch { /* The browser may already be exiting. */ }
+    }
+    if (editor.classList.contains(expandedClass)) {
+      editor.classList.remove(expandedClass);
+      document.documentElement.classList.remove("lab-sheet-scroll-lock");
+      editor.removeAttribute("role");
+      editor.removeAttribute("aria-modal");
+      editor.removeAttribute("aria-label");
+    }
+    sync();
+    (editor.open ? button : editor.querySelector("summary")).focus({preventScroll: true});
+  }
+  button.addEventListener("click", async () => {
+    if (isExpanded()) { await leave(); return; }
+    if (document.fullscreenEnabled && editor.requestFullscreen) {
+      try { await editor.requestFullscreen(); sync(); return; }
+      catch { /* The expanded editor also works in browsers that block fullscreen. */ }
+    }
+    editor.classList.add(expandedClass);
+    document.documentElement.classList.add("lab-sheet-scroll-lock");
+    editor.setAttribute("role", "dialog");
+    editor.setAttribute("aria-modal", "true");
+    editor.setAttribute("aria-label", "Editor de tabla");
+    sync();
+    button.focus({preventScroll: true});
+  });
+  document.addEventListener("fullscreenchange", sync);
+  editor.addEventListener("toggle", () => {
+    if (!editor.open && isExpanded()) void leave();
+  });
+  document.addEventListener("keydown", event => {
+    if (!editor.classList.contains(expandedClass)) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      void leave();
+    } else if (event.key === "Tab") {
+      const entries = [...editor.querySelectorAll("summary, button, input, select, textarea, a[href], [tabindex]")].filter(
+        node => !node.disabled && node.tabIndex >= 0 && node.getClientRects().length
+      );
+      if (!entries.length) return;
+      const current = document.activeElement;
+      const first = entries[0], last = entries[entries.length - 1];
+      if (!editor.contains(current) || (event.shiftKey ? current === first : current === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    }
+  });
+})();

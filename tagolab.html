@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="marcas.css">
 <link rel="stylesheet" href="navegacion.css?v=2">
 <link rel="stylesheet" href="pie-institucional.css?v=1">
-<link rel="stylesheet" href="lemarlab.css?v=19-conteo">
+<link rel="stylesheet" href="lemarlab.css?v=20-edicion">
 <link rel="stylesheet" href="tagolab-entrada.css?v=3">
 </head>
 <body class="lab">
@@ -52,7 +52,28 @@
   </div>
   <details class="lab-sheet-preview" id="lab-sheet-preview" hidden>
    <summary>Ver y editar tabla</summary>
+   <button type="button" id="lab-sheet-fullscreen" class="lab-sheet-fullscreen-toggle" aria-pressed="false">Pantalla completa</button>
    <p>Los cambios se guardan en esta sesión, no en tu archivo original. Aplicá los cambios antes de analizar.</p>
+   <details class="lab-sheet-structure">
+    <summary>Agregar o borrar filas y columnas</summary>
+    <div class="lab-sheet-tools" id="lab-sheet-tools">
+     <fieldset><legend>Filas</legend>
+      <label>Fila <select id="lab-sheet-row"></select></label>
+      <div class="lab-buttons"><button type="button" id="lab-sheet-row-add">Insertar fila</button><button type="button" id="lab-sheet-row-del" class="lab-sheet-delete">Borrar fila</button></div>
+     </fieldset>
+     <fieldset><legend>Columnas</legend>
+      <label>Columna <select id="lab-sheet-col"></select></label>
+      <label>Nombre de la nueva columna <input id="lab-sheet-col-name" type="text" maxlength="100" placeholder="Ej.: Altura final"></label>
+      <label>Tipo <select id="lab-sheet-col-type"><option value="numeric">Número</option><option value="text">Texto</option></select></label>
+      <div class="lab-buttons"><button type="button" id="lab-sheet-col-add">Insertar columna</button><button type="button" id="lab-sheet-col-del" class="lab-sheet-delete">Borrar columna</button></div>
+     </fieldset>
+    </div>
+    <p id="lab-sheet-structure-help">Se inserta antes de la fila o columna elegida. Seleccioná «Al final» para agregar después de la última.</p>
+    <div id="lab-sheet-delete-confirm" hidden>
+     <p id="lab-sheet-delete-prompt" role="status"></p>
+     <div class="lab-buttons"><button type="button" id="lab-sheet-delete-yes">Confirmar borrado</button><button type="button" id="lab-sheet-delete-no">Cancelar</button></div>
+    </div>
+   </details>
    <div class="lab-sheet-scroll" tabindex="0" role="region" aria-label="Vista de la tabla importada"><table id="lab-sheet-table"></table></div>
    <div class="lab-buttons">
     <button type="button" id="lab-sheet-prev">Anterior</button><span id="lab-sheet-page"></span><button type="button" id="lab-sheet-next">Siguiente</button>
@@ -146,6 +167,6 @@ print(imagenes)</textarea></label>
 <script src="navegacion.js?v=7"></script>
 <script src="pie-institucional.js?v=2"></script>
 <script src="tagolab-entrada.js" defer></script>
-<script src="lemarlab.js?v=14-conteo" defer></script>
+<script src="lemarlab.js?v=15-edicion" defer></script>
 <script src="regreso-pv.js?v=1" defer></script></body>
 </html>

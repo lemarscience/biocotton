@@ -168,3 +168,36 @@
 #lab-unit-options p { margin: 4px 0 0; font-size: .78rem; }
 
 #lab-unit-preview { margin: 10px 0; padding: 8px 10px; border: 1px solid #62849a55; border-inline-start: 3px solid #62849a; border-radius: 6px; font-size: .84rem; }
+
+.lab-sheet-structure { margin: 6px 0 10px; padding: 6px 10px; border: 1px solid #62849a55; border-radius: 6px; }
+.lab-sheet-tools { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 9px; margin-top: 8px; }
+.lab-sheet-tools fieldset { margin: 0; min-width: 0; border: 1px solid #62849a55; border-radius: 6px; padding: 6px 9px; }
+.lab-sheet-tools legend { font-weight: 700; }
+.lab-sheet-tools label { display: block; margin-bottom: 6px; }
+.lab-sheet-tools :is(input,select) { display: block; width: 100%; min-width: 0; }
+.lab-sheet-tools .lab-sheet-delete { border-color: #aa6e61; }
+#lab-sheet-structure-help { margin: 7px 0 0; font-size: .78rem; }
+
+
+.lab-sheet-preview .lab-sheet-fullscreen-toggle { margin: 8px 0 0; }
+.lab-sheet-preview:fullscreen,
+.lab-sheet-preview.lab-sheet-expanded {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  padding: clamp(12px, 2.5vw, 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #eaf2f7;
+  color: var(--lab-ink, #17384f);
+}
+.lab-sheet-preview.lab-sheet-expanded { position: fixed; inset: 0; z-index: 2147483647; }
+html.lab-sheet-scroll-lock, html.lab-sheet-scroll-lock body { overflow: hidden; }
+.lab-sheet-preview:fullscreen .lab-sheet-scroll,
+.lab-sheet-preview.lab-sheet-expanded .lab-sheet-scroll { max-height: 65vh; max-height: 65dvh; background: white; }
+@media (max-width: 600px) {
+  .lab-sheet-preview:fullscreen .lab-sheet-scroll,
+  .lab-sheet-preview.lab-sheet-expanded .lab-sheet-scroll { max-height: 52vh; max-height: 52dvh; }
+}
