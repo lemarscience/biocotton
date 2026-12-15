@@ -82,8 +82,9 @@ const example = [
 
 async function loadTable(engine, bytes, format, filename) {
   await engine.FS.writeFile("/tmp/tagolab.csv", bytes);
-  const csv = format === "semicolon" ? "read.csv2" : "read.csv";
-  const expression = `${csv}("/tmp/tagolab.csv", check.names = FALSE,
+  const csv = format.startsWith("semicolon") ? "read.csv2" : "read.csv";
+  const decimal = ["semicolon","comma-comma"].includes(format) ? "," : ".";
+  const expression = `${csv}("/tmp/tagolab.csv", dec=${rString(decimal)}, check.names = FALSE,
       fileEncoding = "UTF-8-BOM", na.strings = c("", "NA", "ND"))`;
   await importTable(engine,expression);
   await startTagoTrace(engine,{kind:filename?"csv":"example",file:filename,format,expression:expression.replace('"/tmp/tagolab.csv"',"archivo_original")});
@@ -381,45 +382,45 @@ let workbook;
 const isExcel = file => file && /\.xlsx?$/i.test(file.name);
 
 
-function scanCsvWidths(text,delimiter,truncated) {
-  const widths=[];
-  let width=1, quoted=false, fieldStart=true, touched=false;
-  const finish=()=>{if(touched)widths.push(width);width=1;fieldStart=true;touched=false;};
-  for(let i=0;i<text.length && widths.length<32;i++){
-    const char=text[i];
-    if(quoted){
-      if(char==='"'){
-        if(text[i+1]==='"')i++;
-        else quoted=false;
-      }
-    }else if(char==='"' && fieldStart){
-      quoted=true;fieldStart=false;touched=true;
-    }else if(char===delimiter){
-      width++;fieldStart=true;touched=true;
-    }else if(char==='\r'||char==='\n'){
-      if(char==='\r'&&text[i+1]==='\n')i++;
-      finish();
-    }else if(char!==' '&&char!=='\t'){
-      fieldStart=false;touched=true;
-    }
+function scanCsvRecords(text,delimiter,truncated) {
+  const rows=[];
+  let fields=[], value="", quoted=false, fieldStart=true, touched=false;
+  const finish=()=>{if(touched)rows.push([...fields,value.trim()]);fields=[];value="";fieldStart=true;touched=false;};
+  for(let i=0;i<text.length&&rows.length<32;i++){
+    const ch=text[i];
+    if(quoted) {
+      if(ch==='"'){if(text[i+1]==='"'){value+='"';i++;}else quoted=false;}
+      else value+=ch;
+    } else if(ch==='"'&&fieldStart){quoted=true;fieldStart=false;touched=true;}
+    else if(ch===delimiter){fields.push(value.trim());value="";fieldStart=true;touched=true;}
+    else if(ch==='\r'||ch==='\n'){if(ch==='\r'&&text[i+1]==='\n')i++;finish();}
+    else {value+=ch;if(ch!==' '&&ch!=='\t'){fieldStart=false;touched=true;}}
   }
-  if(widths.length<32&&!quoted&&!truncated&&touched)finish();
-  return widths;
+  if(rows.length<32&&!quoted&&!truncated&&touched)finish();
+  return rows;
 }
 function detectCsvFormat(sample,truncated=false) {
   const source=sample.replace(/^\uFEFF/,"");
   if(!source||source.includes("\0"))return "";
   const candidates=[["comma",","],["semicolon",";"]].flatMap(([format,delimiter])=>{
-    const rows=scanCsvWidths(source,delimiter,truncated), [header,...data]=rows;
-    if(!(header>=2)||!data.length)return [];
-    const matches=data.filter(n=>n===header).length;
-    const consistency=matches/data.length;
-    return consistency>=.75 ? [{format,consistency,matches}] : [];
+    const [head,...data]=scanCsvRecords(source,delimiter,truncated);
+    if(!head||head.length<2||!data.length)return [];
+    const rows=data.filter(row=>row.length===head.length), consistency=rows.length/data.length;
+    return consistency>=.75?[{format,head,rows,consistency}]:[];
   }).sort((a,b)=>b.consistency-a.consistency);
-  if(candidates.length===1)return candidates[0].format;
-  if(candidates.length===2&&candidates[0].matches>=2&&candidates[0].consistency-candidates[1].consistency>=.20)
-    return candidates[0].format;
-  return "";
+  if(!candidates.length || (candidates.length>1 && (candidates[0].rows.length<2 || candidates[0].consistency-candidates[1].consistency<.20)))return "";
+  const {format,head,rows}=candidates[0];
+  let comma=0,dot=0;
+  const number=/^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?$/i;
+  const decimal=/^[+-]?\d*([.,])\d+(?:e[+-]?\d+)?$/i;
+  for(let i=0;i<head.length;i++) {
+    const cells=rows.map(row=>row[i]).filter(v=>v&&!/^(NA|ND)$/i.test(v));
+    if(!cells.length||cells.filter(v=>number.test(v)).length/cells.length<.75)continue;
+    for(const v of cells){const m=decimal.exec(v);if(m?.[1]===",")comma++;else if(m?.[1]===".")dot++;}
+  }
+  if(comma>0&&!dot)return format==="comma"?"comma-comma":"semicolon";
+  if(dot>0&&!comma)return format==="semicolon"?"semicolon-dot":"comma";
+  return format;
 }
 const csvFormatHint=document.createElement("small");
 csvFormatHint.id="lab-csv-format-hint";
@@ -447,9 +448,7 @@ function startCsvDetection(file){
     if(currentCsvChoice!==state||get("file").files[0]!==file||state.manual)return;
     if(guess){
       get("format").value=guess;
-      csvFormatHint.textContent=guess==="semicolon"
-        ?"Detectado: punto y coma, decimal con coma. Podés cambiarlo."
-        :"Detectado: coma, decimal con punto. Podés cambiarlo.";
+      csvFormatHint.textContent="Formato sugerido: "+get("format").selectedOptions[0].textContent+". Podés cambiarlo.";
     }else{
       csvFormatHint.textContent="Separador no confirmado. Revisá o cambiá el formato antes de cargar.";
     }
@@ -675,6 +674,7 @@ function analysisScript(response, batch, preview = false) {
   names(fallas) <- names(datos)[c(${[response,treatment,block,stratum,factor,unitColumn].filter(Boolean).join(",")})]
   por_columna <- vapply(fallas,sum,integer(1))
   faltantes <- Reduce(function(a,b) a | b, fallas)
+  bloque_auditoria <- as.character(tabla$bloque)
   tabla <- tabla[!faltantes,,drop=FALSE]
   niveles_sin_datos <- setdiff(levels(tabla$tratamiento), unique(as.character(tabla$tratamiento)))
   detalle_faltantes <- paste(sprintf("%s: %d",names(por_columna)[por_columna>0],por_columna[por_columna>0]),collapse="; ")
@@ -684,6 +684,7 @@ function analysisScript(response, batch, preview = false) {
   ${unitColumn ? `
   ${unitMode === "row" ? `
   origen <- toupper(origen)
+  origen_posicion <- origen
   patron <- ${block ? '"^([0-9]*)([A-Z]+)[0-9]+$"' : '"^([0-9]+)([A-Z]+)[0-9]+$"'}
   if (any(!grepl(patron, origen[tabla$fila]) | is.na(origen[tabla$fila])))
     stop("La posición debe tener formato F6 con Bloque seleccionado, o 3F6 con el bloque incluido. Si tu columna ya indica la fila, elegí Identificar por columna.")
@@ -701,6 +702,18 @@ function analysisScript(response, batch, preview = false) {
   clave <- paste0(nchar(bloque_id), ":", bloque_id, id)
   tabla$clave_unidad <- clave
   n_unidades <- length(unique(clave))
+  if (any(faltantes)) {
+    verificable <- !is.na(bloque_auditoria) & !is.na(origen) & nzchar(origen)
+    ${unitMode === "row" ? `verificable <- verificable & grepl(patron,origen_posicion)
+    ${block ? `prefijo_auditoria <- sub(patron,"\\\\1",origen_posicion)
+    discrepa <- nzchar(prefijo_auditoria) & grepl("^[0-9]+$",bloque_auditoria) & suppressWarnings(as.integer(prefijo_auditoria))!=suppressWarnings(as.integer(bloque_auditoria))
+    verificable[which(discrepa)] <- FALSE` : ""}` : ""}
+    keys_auditoria <- paste0(nchar(bloque_auditoria[verificable]),":",bloque_auditoria[verificable],origen[verificable])
+    excluidas_completas <- length(setdiff(unique(keys_auditoria),unique(clave)))
+    no_identificables <- sum(faltantes & !verificable)
+    nota_faltantes <- paste0(nota_faltantes," Unidades identificables excluidas por completo: ",excluidas_completas,
+      ". Registros descartados sin unidad verificable: ",no_identificables,".")
+  }
   ${split || repeated ? `
   unidades <- unique(data.frame(clave, tratamiento=tabla$tratamiento, condicion=tabla$condicion))
   if (anyDuplicated(unidades$clave)) stop("La unidad debe mantener el mismo tratamiento y estrato.")
@@ -724,6 +737,7 @@ function analysisScript(response, batch, preview = false) {
   }
   `}
   ` : ""}
+  ${unitColumn ? "" : 'if(any(faltantes)) nota_faltantes <- paste0(nota_faltantes," Unidades excluidas (un registro por unidad): ",sum(faltantes),".")'}
   ${countOnly ? (unitColumn ? "c(n_registros_validos, n_unidades, length(miembros), as.integer(any(lengths(miembros)>1L)))" : "c(n_registros_validos, n_registros_validos, n_registros_validos, 0L)") : ""}
 `;
   if (countOnly) return `local({${preparation}})`;
@@ -889,10 +903,14 @@ function analysisScript(response, batch, preview = false) {
     if (exists(".tagolab_contextos", envir=.GlobalEnv, inherits=FALSE)) {
       contextos_grafico <- get(".tagolab_contextos",envir=.GlobalEnv,inherits=FALSE)
       id_grafico <- length(contextos_grafico)+1L
+      muestras_fuente <- if("origen" %in% names(grupo)) grupo$origen else as.list(grupo$fila)
       contextos_grafico[[id_grafico]] <- grupo[c("y","tratamiento","factorB")]
+      contextos_grafico[[id_grafico]]$origen_grafico <- muestras_fuente
+      contextos_grafico[[id_grafico]]$unidad_grafico <- grupo$clave_unidad
+      attr(contextos_grafico[[id_grafico]],"calendario_grafico") <- levels(tabla$factorB)
       assign(".tagolab_contextos",contextos_grafico,envir=.GlobalEnv)
       emitir("contexto",nivel,id_grafico,${factor ? "TRUE" : "FALSE"},names(datos)[${treatment}],
-        ${factor ? `names(datos)[${factor}]` : '""'},variable,nrow(grupo),${aggregateUnits ? "TRUE" : "FALSE"})
+        ${factor ? `names(datos)[${factor}]` : '""'},variable,nrow(grupo),${aggregateUnits ? "TRUE" : "FALSE"},"${method}")
     }
     agrupacion <- ${factor ? 'interaction(grupo$tratamiento, grupo$factorB, sep=" × ", drop=TRUE)' : 'grupo$tratamiento'}
     muestras <- split(grupo$y, agrupacion)
@@ -1147,7 +1165,7 @@ function analysisScript(response, batch, preview = false) {
     }
 
     if(any(c(is.finite(p_shapiro) && p_shapiro<${alpha},all(lengths(muestras)>=2L) && is.finite(p_levene) && p_levene<${alpha}))) {
-      advertencia <- paste("El diagnóstico detectó desviaciones. Revisá residuos, valores atípicos y el diseño; considerá una transformación justificada o un modelo que represente la varianza heterogénea.","Kruskal–Wallis solo sirve para un factor con observaciones independientes, sin bloques ni interacción.")
+      advertencia <- paste("El diagnóstico detectó desviaciones. Revisá residuos, valores atípicos y el diseño; considerá una transformación justificada o un modelo que represente la varianza heterogénea.","Kruskal–Wallis solo corresponde a un factor con observaciones independientes, sin bloques ni interacción. Duncan es más liberal y LSD protegido exige un F global significativo; ninguno corrige los supuestos incumplidos.")
       cat("Advertencia:",advertencia,"\\n"); emitir("aviso",nivel,advertencia)
     }
     ${comparison ? `
@@ -1667,7 +1685,7 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
 }
 
 function buildGuidedScript(responses) {
-  return [".tagolab_contextos <- list()",...responses.map(response => analysisScript(response,responses.length > 1))].join("\n\n");
+  return [".tagolab_contextos <- list()\n.tagolab_fuente_graficos <- datos",...responses.map(response => analysisScript(response,responses.length > 1))].join("\n\n");
 }
 get("form").onsubmit = event => {
   event.preventDefault();

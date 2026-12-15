@@ -82,7 +82,7 @@
   <div class="lab-file-group">
   <label>Tabla CSV o Excel <input id="lab-file" type="file" accept=".csv,.xls,.xlsx,text/csv"></label>
   <label id="lab-sheet-field" hidden>Hoja de Excel <select id="lab-sheet"></select></label>
-  <label id="lab-format-field">Formato del CSV <select id="lab-format"><option value="comma">Coma · decimal con punto</option><option value="semicolon">Punto y coma · decimal con coma</option></select></label>
+  <label id="lab-format-field">Formato del CSV <select id="lab-format"><option value="comma">Coma · decimal con punto</option><option value="semicolon">Punto y coma · decimal con coma</option><option value="semicolon-dot">Punto y coma · decimal con punto</option><option value="comma-comma">Coma · decimal con coma (valores entre comillas)</option></select></label>
   <div class="lab-buttons"><button id="lab-load" type="button">Cargar tabla</button><button id="lab-example" type="button">Probar con datos de ejemplo</button></div>
   <p id="lab-data-status">Esperando una tabla. La primera fila debe contener los encabezados.</p>
   </div>
@@ -214,16 +214,26 @@ print(imagenes)</textarea></label>
    <p>Este panel cambia la presentación del último análisis, no los datos ni el modelo.</p>
    <div class="lab-plot-custom-grid">
     <label>Resultado <select id="lab-plot-scope"></select></label>
-    <label>Tipo de gráfico <select id="lab-plot-type"><option value="bars">Barras con error</option><option value="box">Cajas y bigotes (boxplot)</option><option value="points">Puntos con error</option><option value="interaction">Gráfico de interacción</option></select></label>
-    <label>Barras de error <select id="lab-plot-error"><option value="se">Error estándar (EE)</option><option value="sd">Desvío estándar (DE)</option><option value="none">Ninguna</option></select></label>
+    <label>Tipo de gráfico <select id="lab-plot-type">
+      <optgroup label="Comparar grupos"><option value="bars">Barras con error</option><option value="points">Puntos con error</option><option value="dot">Dispersión por grupo</option><option value="box">Cajas y bigotes</option><option value="violin">Violín</option><option value="interaction">Interacción</option></optgroup>
+      <optgroup label="XY y series"><option value="xy">Dispersión XY</option><option value="xyline">XY con línea</option><option value="paired">Líneas pareadas por unidad</option></optgroup>
+      <optgroup label="Composición"><option value="grouped">Barras agrupadas</option><option value="stacked">Barras apiladas</option><option value="stacked100">Barras apiladas 100%</option><option value="pie">Circular (torta)</option><option value="donut">Anillo</option></optgroup>
+     </select></label>
+    <label id="lab-plot-error-field">Barras de error <select id="lab-plot-error"><option value="se">Error estándar (EE)</option><option value="sd">Desvío estándar (DE)</option><option value="ci95">IC 95%</option><option value="none">Ninguna</option></select></label>
+    <label id="lab-plot-center-field">Centro <select id="lab-plot-center"><option value="mean">Media</option><option value="median">Mediana</option></select></label>
+    <label id="lab-plot-axisx-field" hidden>Variable del eje X <select id="lab-plot-axisx"></select></label>
+    <label id="lab-plot-axisy-field">Variable del eje Y <select id="lab-plot-axisy"></select></label>
+    <label id="lab-plot-group-field">Agrupar por <select id="lab-plot-group"></select></label>
+    <label id="lab-plot-fit-field" hidden>Mostrar tendencia <select id="lab-plot-fit"><option value="none">Ninguna</option><option value="linear">Lineal</option><option value="smooth">Curva suave (LOESS)</option></select></label>
+    <label id="lab-plot-measure-field" hidden>Mostrar <select id="lab-plot-measure"><option value="count">Conteo</option><option value="percent">Porcentaje</option></select></label>
     <label>Paleta <select id="lab-plot-palette"><option value="classic">Clásica</option><option value="viridis">Viridis (accesible)</option><option value="soft">Tonos suaves</option><option value="gray">Escala de grises</option></select></label>
     <label class="lab-plot-custom-title">Título <input id="lab-plot-title" type="text" maxlength="140" placeholder="Automático"></label>
     <label>Etiqueta del eje X <input id="lab-plot-x" type="text" maxlength="100" placeholder="Automática"></label>
     <label>Etiqueta del eje Y <input id="lab-plot-y" type="text" maxlength="100" placeholder="Automática"></label>
    </div>
    <div class="lab-plot-custom-options">
-    <label><input id="lab-plot-individual" type="checkbox"> Mostrar datos individuales</label>
-    <label><input id="lab-plot-letters" type="checkbox" checked> Letras de significancia (CLD)</label>
+    <label id="lab-plot-individual-field"><input id="lab-plot-individual" type="checkbox"> Mostrar datos individuales</label>
+    <label id="lab-plot-letters-field"><input id="lab-plot-letters" type="checkbox" checked> Letras de significancia (CLD)</label>
     <label><input id="lab-plot-clean" type="checkbox" checked> Estilo limpio</label>
     <label><input id="lab-plot-svg" type="checkbox"> Generar también SVG</label>
    </div>
@@ -243,8 +253,9 @@ print(imagenes)</textarea></label>
 <script src="navegacion.js?v=7"></script>
 <script src="pie-institucional.js?v=2"></script>
 <script src="tagolab-entrada.js" defer></script>
-<script src="tagolab-repro.js?v=3-graficos" defer></script>
-<script src="lemarlab.js?v=19-graficos" defer></script>
-<script src="tagolab-graficos.js?v=1" defer></script>
+<script src="tagolab-repro.js?v=4-catalogo" defer></script>
+<script src="lemarlab.js?v=20-catalogo" defer></script>
+<script src="tagolab-catalogo.js?v=1" defer></script>
+<script src="tagolab-graficos.js?v=2-catalogo" defer></script>
 <script src="regreso-pv.js?v=1" defer></script></body>
 </html>

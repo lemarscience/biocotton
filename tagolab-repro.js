@@ -80,7 +80,7 @@ async function buildTagoRepro(engine,hasTable,draft,plan=null,plotPlan="") {
     const initial=await rDump(engine,source?".tagolab_importada":"datos");
     lines.push("# 1. Carga de la tabla original; se incorpora una copia de respaldo.",".tagolab_copia <- "+initial);
     if(source&&source.kind!=="example") {
-      const notes=source.kind==="csv"?(source.format==="semicolon"?"CSV · separador punto y coma; decimal coma":"CSV · separador coma; decimal punto"):"Excel · hoja "+rq(source.sheet);
+      const notes=source.kind==="csv"?("CSV · separador "+(source.format.startsWith("semicolon")?"punto y coma":"coma")+"; decimal "+(["semicolon","comma-comma"].includes(source.format)?"coma":"punto")):"Excel · hoja "+rq(source.sheet);
       lines.push("# "+notes.replace(/[\r\n\u2028\u2029]/g," "),"datos <- if(nzchar(archivo_original) && file.exists(archivo_original)){",
         "  .tagolab_leida <- tryCatch("+source.expression+",error=function(e) NULL)",
         "  if(identical(.tagolab_leida,.tagolab_copia)) .tagolab_leida else {",
