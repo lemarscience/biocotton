@@ -65,7 +65,7 @@ async function task(message, action) {
     get("download").disabled = !lastOutput;
     get("download-csv").disabled = !lastResultRecords.length;
     taskBusy = false;
-    syncStructureButtons();
+    syncSheetButtons();
     scheduleUnitPreview();
   }
 }
@@ -149,7 +149,13 @@ function syncSheetButtons() {
   get("sheet-prev").disabled = sheetPage === 0;
   get("sheet-next").disabled = (sheetPage + 1) * sheetSize >= tableRows;
   get("sheet-apply").disabled = get("sheet-reset").disabled = !sheetEdits.size;
-  get("sheet-export").disabled = !currentTable || !!sheetEdits.size;
+  const count = sheetEdits.size;
+  get("sheet-export").disabled = !currentTable || !!count;
+  get("run-code").disabled = taskBusy || !!count;
+  get("sheet-preview").classList.toggle("lab-sheet-has-pending", !!count);
+  const message = count ? (count === 1 ? "Tenés 1 cambio sin aplicar. " : "Tenés " + count + " cambios sin aplicar. ") + "Aplicalos o descartalos antes de ejecutar." : "";
+  if (get("sheet-pending").textContent !== message) get("sheet-pending").textContent = message;
+  get("sheet-pending").hidden = !message;
   syncStructureButtons();
 }
 
@@ -182,13 +188,15 @@ async function renderSheet(engine) {
       const input = document.createElement("input");
       input.type = "text";
       input.value = sheetEdits.get(key)?.value ?? value;
+      input.classList.toggle("lab-cell-edited",sheetEdits.has(key));
       input.spellcheck = false;
       if (["numeric","integer"].includes(cls)) input.inputMode = "decimal";
       input.setAttribute("aria-label", tableColumns[j] + ", registro " + row);
       input.oninput = () => {
         if (input.value === value) sheetEdits.delete(key);
         else sheetEdits.set(key, {row, col, value:input.value});
-        get("sheet-status").textContent = sheetEdits.size ? sheetEdits.size + " cambios pendientes." : "";
+        input.classList.toggle("lab-cell-edited",sheetEdits.has(key));
+        get("sheet-status").textContent = "";
         run.disabled = !!sheetEdits.size || !get("response").options.length;
         syncSheetButtons();
         scheduleUnitPreview();
@@ -369,6 +377,82 @@ get("sheet-export").onclick = () => task("Preparando la copia de la tabla…", a
 let workbook;
 const isExcel = file => file && /\.xlsx?$/i.test(file.name);
 
+
+function scanCsvWidths(text,delimiter,truncated) {
+  const widths=[];
+  let width=1, quoted=false, fieldStart=true, touched=false;
+  const finish=()=>{if(touched)widths.push(width);width=1;fieldStart=true;touched=false;};
+  for(let i=0;i<text.length && widths.length<32;i++){
+    const char=text[i];
+    if(quoted){
+      if(char==='"'){
+        if(text[i+1]==='"')i++;
+        else quoted=false;
+      }
+    }else if(char==='"' && fieldStart){
+      quoted=true;fieldStart=false;touched=true;
+    }else if(char===delimiter){
+      width++;fieldStart=true;touched=true;
+    }else if(char==='\r'||char==='\n'){
+      if(char==='\r'&&text[i+1]==='\n')i++;
+      finish();
+    }else if(char!==' '&&char!=='\t'){
+      fieldStart=false;touched=true;
+    }
+  }
+  if(widths.length<32&&!quoted&&!truncated&&touched)finish();
+  return widths;
+}
+function detectCsvFormat(sample,truncated=false) {
+  const source=sample.replace(/^\uFEFF/,"");
+  if(!source||source.includes("\0"))return "";
+  const candidates=[["comma",","],["semicolon",";"]].flatMap(([format,delimiter])=>{
+    const rows=scanCsvWidths(source,delimiter,truncated), [header,...data]=rows;
+    if(!(header>=2)||!data.length)return [];
+    const matches=data.filter(n=>n===header).length;
+    const consistency=matches/data.length;
+    return consistency>=.75 ? [{format,consistency,matches}] : [];
+  }).sort((a,b)=>b.consistency-a.consistency);
+  if(candidates.length===1)return candidates[0].format;
+  if(candidates.length===2&&candidates[0].matches>=2&&candidates[0].consistency-candidates[1].consistency>=.20)
+    return candidates[0].format;
+  return "";
+}
+const csvFormatHint=document.createElement("small");
+csvFormatHint.id="lab-csv-format-hint";
+csvFormatHint.setAttribute("aria-live","polite");
+get("format").setAttribute("aria-describedby",csvFormatHint.id);
+get("format-field").append(csvFormatHint);
+let currentCsvChoice;
+get("format").addEventListener("change",()=>{
+  if(!currentCsvChoice || currentCsvChoice.file!==get("file").files[0])return;
+  currentCsvChoice.manual=true;
+  csvFormatHint.textContent="Formato elegido manualmente.";
+});
+function startCsvDetection(file){
+  const state=currentCsvChoice={file,manual:false,promise:null};
+  csvFormatHint.textContent="Buscando el separador…";
+  state.promise=(async()=>{
+    let guess="";
+    try{
+      const limit=96*1024;
+      const bytes=await file.slice(0,limit).arrayBuffer();
+      guess=detectCsvFormat(new TextDecoder().decode(bytes),file.size>limit);
+    }catch{
+      // La lectura de una muestra no puede impedir la selección manual.
+    }
+    if(currentCsvChoice!==state||get("file").files[0]!==file||state.manual)return;
+    if(guess){
+      get("format").value=guess;
+      csvFormatHint.textContent=guess==="semicolon"
+        ?"Detectado: punto y coma, decimal con coma. Podés cambiarlo."
+        :"Detectado: coma, decimal con punto. Podés cambiarlo.";
+    }else{
+      csvFormatHint.textContent="Separador no confirmado. Revisá o cambiá el formato antes de cargar.";
+    }
+  })();
+}
+
 async function prepareWorkbook(engine, file) {
   if (workbook?.file === file) return workbook.path;
   if (!await engine.evalRBoolean('requireNamespace("readxl", quietly = TRUE)')) {
@@ -394,13 +478,18 @@ get("file").onchange = () => {
   workbook = undefined;
   get("sheet").replaceChildren();
   get("sheet-field").hidden = true;
+  currentCsvChoice = undefined;
+  csvFormatHint.textContent = "";
   get("format-field").hidden = !!isExcel(file);
   if (isExcel(file)) task("Leyendo hojas de Excel…", engine => prepareWorkbook(engine, file));
+  else if (file) startCsvDetection(file);
 };
 
 get("load").onclick = () => {
   const file = get("file").files[0];
   if (!file) { get("status").textContent = "Elegí un archivo CSV o Excel."; return; }
+  if (sheetEdits.size) { get("data-status").textContent = "Aplicá o descartá los cambios antes de reemplazar la tabla."; return; }
+  const detection = currentCsvChoice;
   task("Cargando tabla en R…", async engine => {
     if (isExcel(file)) {
       const path = await prepareWorkbook(engine, file);
@@ -410,16 +499,21 @@ get("load").onclick = () => {
       await startTagoTrace(engine,{kind:"excel",file:file.name,sheet,expression:expression.replace(rString(path),"archivo_original")});
       get("data-status").textContent += " · " + sheet;
     } else {
+      if (detection?.file === file) await detection.promise;
+      if (get("file").files[0] !== file) return;
       await loadTable(engine, new Uint8Array(await file.arrayBuffer()), get("format").value, file.name);
     }
   });
 };
-get("example").onclick = () => task("Preparando datos de ejemplo…", async engine => {
+get("example").onclick = () => {
+  if (sheetEdits.size) { get("data-status").textContent = "Aplicá o descartá los cambios antes de reemplazar la tabla."; return; }
+  return task("Preparando datos de ejemplo…", async engine => {
   await loadTable(engine, new TextEncoder().encode(example), "comma");
   get("data-status").textContent += " · Datos simulados para practicar";
   get("unit-mode").value = "independent";
-  get("unit-mode").onchange();
-});
+    get("unit-mode").onchange();
+  });
+};
 
 get("images").onchange = () => {
   const files = [...get("images").files];
@@ -443,6 +537,8 @@ get("images").onchange = () => {
       get("gallery").append(figure);
     }
     get("image-status").textContent = imagePaths.length + " imágenes. Rutas disponibles en el vector imagenes.";
+    get("image-count").textContent = "· " + imagePaths.length + (imagePaths.length === 1 ? " imagen" : " imágenes");
+    get("images-extra").open = true;
     get("images").value = "";
   });
 };
@@ -488,8 +584,8 @@ get("method").onchange = () => {
   get("plot-id-field").hidden = !(split || repeated);
   get("plot-id").required = split || repeated;
   get("fixed-effects-field").hidden = !repeated;
-  get("factor-label").textContent = repeated ? "Momento de medición" : "Segundo factor (B)";
-  get("plot-id-label").textContent = repeated ? "Identificador de la unidad medida" : "Identificador de parcela principal";
+  get("factor-label").textContent = repeated ? "Momento de medición" : split ? "Segundo factor (B) · subparcelas" : "Segundo factor (B)";
+  get("plot-id-label").textContent = repeated ? "Unidad experimental (columna de ID)" : "Identificador de parcela principal";
   get("unit-help").textContent = repeated ? "Una fila por unidad y momento. El momento se modela como categoría." :
     "El tratamiento es el factor de parcela principal. El factor B se aplica en las subparcelas.";
   get("assumption-note").hidden = split || repeated || get("method").value === "kruskal";
@@ -1086,9 +1182,59 @@ function analysisScript(response, batch, preview = false) {
 }
 
 
+function renderAnalysisReview() {
+  const summary=get("analysis-review"), warning=get("analysis-warning");
+  if(!summary||!warning)return;
+  const setWarning=message=>{ if(warning.textContent!==message)warning.textContent=message; warning.hidden=!message; };
+  if(!currentTable){
+    summary.textContent="Cargá una tabla para ver la configuración del análisis.";
+    setWarning("");
+    return;
+  }
+  const value=id=>get(id).value, option=id=>get(id).selectedOptions[0]?.textContent.trim()||"";
+  const col=id=>tableColumns[Number(value(id))-1];
+  const method=value("method"), split=method==="split", repeated=method==="repeated", special=split||repeated;
+  const factor=special||method==="factorial", mode=value("unit-mode");
+  const fields=[["response","la variable respuesta"],["treatment","el tratamiento"]];
+  if(factor)fields.push(["factor",repeated?"el momento de medición":"el factor B"]);
+  if(special)fields.push(["plot-id",repeated?"el ID de la unidad medida":"el ID de la parcela principal"]);
+  else if(["row","column"].includes(mode))fields.push(["unit-column",mode==="row"?"la columna de posición":"el ID de unidad experimental"]);
+  else if(!mode)fields.push(["unit-mode","la unidad experimental"]);
+  const missing=fields.filter(([id])=>!value(id)).map(([,label])=>label);
+  const warnings=missing.length?["Falta elegir "+new Intl.ListFormat("es-AR").format(missing)+"."]:[];
+  const names=[...fields.filter(([id])=>id!=="unit-mode").map(([id])=>value(id)),value("block"),value("stratum")].filter(Boolean);
+  if(new Set(names).size!==names.length)warnings.push("Usá una columna distinta para cada función del modelo.");
+  if(value("response")&&!tableNumeric[Number(value("response"))-1])warnings.push("La respuesta debe ser numérica.");
+  if(method==="kruskal"&&value("block"))warnings.push("Kruskal–Wallis no admite bloques.");
+  if(!get("alpha").validity.valid)warnings.push("Revisá α: ingresá un valor entre 0,001 y 0,2.");
+  if(sheetEdits.size)warnings.push("Aplicá o descartá los cambios pendientes de la tabla.");
+  const variables=[...new Set([col("response"),...Array.from(get("batch").querySelectorAll("input:checked"),input=>tableColumns[Number(input.value)-1])].filter(Boolean))];
+  const grouping=special?col("plot-id"):mode==="independent"?"un registro por unidad":col("unit-column");
+  const first = variables.length && col("treatment")
+    ? "Vas a analizar "+new Intl.ListFormat("es-AR").format(variables)+" según "+col("treatment")+"."
+    : "Completá la variable y el tratamiento para preparar el análisis.";
+  const rest=[
+    option("method")+(method==="descriptive"?"":" · α = "+(value("alpha").replace(".",",")||"sin elegir")),
+    "Bloque: "+(col("block")||"sin bloque"),
+    ...(factor&&col("factor")?[(repeated?"Momento: ":"Factor B: ")+col("factor")]:[]),
+    ...(grouping?[(split?"Parcela principal: ":"Unidad: ")+grouping+(!special&&mode==="row"?" (fila de macetas)":"")]:[]),
+    ...(col("stratum")?["Separar por: "+col("stratum")]:[]),
+    ...(repeated?["Efectos fijos: "+option("fixed-effects")]:[]),
+    ...(value("transform")?["Transformación: "+option("transform")]:[]),
+    ...((special||["column","row"].includes(mode))&&get("unit-aggregate").checked?["Promedio de submuestras"]:[])
+  ];
+  summary.textContent=first+" "+rest.join(" · ")+".";
+  setWarning(warnings.join(" "));
+}
+get("form").addEventListener("change",renderAnalysisReview);
+get("alpha").addEventListener("input",renderAnalysisReview);
+get("alpha").addEventListener("invalid",()=>{get("alpha").closest("details").open=true;});
+renderAnalysisReview();
+
 let unitPreviewTimer, unitPreviewVersion = 0;
 const unitCountFormat = new Intl.NumberFormat("es-AR");
 function scheduleUnitPreview() {
+  renderAnalysisReview();
   clearTimeout(unitPreviewTimer);
   const version = ++unitPreviewVersion;
   const output = get("unit-preview");
@@ -1465,10 +1611,12 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
     if (plotNotes.length) lastOutput = [lastOutput,...plotNotes].filter(Boolean).join("\n");
     renderSummary(records);
     setResultDownloads(records);
-    get("console").open = !records.length;
+    get("results-empty").hidden = true;
+    get("tables").hidden = !records.length;
+    get("console").open = !records.length && !capture.images.length;
     get("output").textContent = lastOutput || "La ejecución terminó sin salida de texto.";
     get("graphics").hidden = !capture.images.length;
-    get("plots").replaceChildren(...capture.images.map((bitmap, index) => {
+    const figures = capture.images.map((bitmap, index) => {
       const canvas = document.createElement("canvas");
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
@@ -1494,7 +1642,12 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
       caption.append(title, download);
       figure.append(open, caption);
       return figure;
-    }));
+    });
+    get("plot-feature").replaceChildren(...figures.slice(0,1));
+    get("plots").replaceChildren(...figures.slice(1));
+    get("more-plots").hidden = figures.length < 2;
+    get("more-plots").open = false;
+    get("plot-count").textContent = figures.length > 1 ? "(" + (figures.length - 1) + ")" : "";
   } finally {
     await shelter.purge();
   }
@@ -1516,7 +1669,10 @@ get("form").onsubmit = event => {
     await evaluate(engine, script, ["duncan","tukey","lsd","factorial"].includes(get("method").value), true);
   });
 };
-get("run-code").onclick = () => task("Ejecutando el código R…", engine => evaluate(engine, get("code").value));
+get("run-code").onclick = () => {
+  if (sheetEdits.size) { get("status").textContent = "Aplicá o descartá los cambios de la tabla antes de ejecutar."; return; }
+  return task("Ejecutando el código R…", engine => evaluate(engine, get("code").value));
+};
 get("image-example").onclick = () => {
   if (!imagePaths.some(path => /\.png$/i.test(path))) {
     get("image-status").textContent = "Adjuntá un archivo PNG para ejecutar este ejemplo.";

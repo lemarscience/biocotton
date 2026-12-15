@@ -41,7 +41,7 @@
 <link rel="stylesheet" href="marcas.css">
 <link rel="stylesheet" href="navegacion.css?v=2">
 <link rel="stylesheet" href="pie-institucional.css?v=1">
-<link rel="stylesheet" href="lemarlab.css?v=21-tema">
+<link rel="stylesheet" href="lemarlab.css?v=22-usabilidad">
 <link rel="stylesheet" href="tagolab-entrada.css?v=3">
 </head>
 <body class="lab">
@@ -89,7 +89,7 @@
   <details class="lab-sheet-preview" id="lab-sheet-preview" hidden>
    <summary>Ver y editar tabla</summary>
    <button type="button" id="lab-sheet-fullscreen" class="lab-sheet-fullscreen-toggle" aria-pressed="false">Pantalla completa</button>
-   <p>Los cambios se guardan en esta sesión, no en tu archivo original. Aplicá los cambios antes de analizar.</p>
+   <p>La tabla editada queda en esta sesión. Tu archivo original no cambia.</p>
    <details class="lab-sheet-structure">
     <summary>Agregar o borrar filas y columnas</summary>
     <div class="lab-sheet-tools" id="lab-sheet-tools">
@@ -111,14 +111,16 @@
     </div>
    </details>
    <div class="lab-sheet-scroll" tabindex="0" role="region" aria-label="Vista de la tabla importada"><table id="lab-sheet-table"></table></div>
+   <p id="lab-sheet-pending" class="lab-pending" role="status" hidden></p>
    <div class="lab-buttons">
     <button type="button" id="lab-sheet-prev">Anterior</button><span id="lab-sheet-page"></span><button type="button" id="lab-sheet-next">Siguiente</button>
-    <button type="button" id="lab-sheet-apply" disabled>Aplicar cambios</button><button type="button" id="lab-sheet-reset" disabled>Descartar cambios pendientes</button><button type="button" id="lab-sheet-export">Descargar tabla (CSV para Excel)</button>
+    <button type="button" id="lab-sheet-apply" aria-describedby="lab-sheet-pending" disabled>Aplicar cambios</button><button type="button" id="lab-sheet-reset" disabled>Descartar cambios pendientes</button><button type="button" id="lab-sheet-export">Descargar tabla (CSV para Excel)</button>
    </div>
    <p id="lab-sheet-status" role="status"></p>
   </details>
-  <div class="lab-file-group">
-  <label>Adjuntar imágenes <input id="lab-images" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+  <details class="lab-file-group lab-images-extra" id="lab-images-extra">
+  <summary>Adjuntar imágenes <span id="lab-image-count">· opcional</span></summary>
+  <label>Elegir imágenes <input id="lab-images" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
   <p id="lab-image-status">Adjuntá PNG, JPEG o WebP para previsualizarlos. El análisis guiado trabaja con los datos de la tabla.</p>
   <details class="lab-help">
    <summary>Cómo usar las imágenes en R</summary>
@@ -138,18 +140,15 @@ title("Imagen adjunta")</pre>
    <p>Para repetir el ejemplo en el editor, copiá el código después de ejecutarlo una vez. Podés seguir previsualizando JPEG y WebP en la galería.</p>
   </details>
   <div id="lab-gallery"></div>
-  </div>
+  </details>
  </section>
  <section class="lab-card lab-analysis" aria-labelledby="lab-analysis">
   <h2 id="lab-analysis">2. Configurá el análisis</h2>
   <form id="lab-form">
    <div class="lab-fields">
-    <label>Variable a analizar <select id="lab-response" required></select></label>
-    <label>Transformación <select id="lab-transform"><option value="">Escala original</option><option value="sqrt">Raíz de x + 0,5</option><option value="log">Log natural de x + 1</option><option value="asin">Arcoseno de raíz (proporción 0–1)</option><option value="percent">Arcoseno de raíz (porcentaje 0–100)</option></select></label>
-    <label>Tratamiento <select id="lab-treatment" required></select></label>
-    <label>Bloque <select id="lab-block"><option value="">Sin bloque</option></select></label>
-    <label>Analizar por separado según <select id="lab-stratum"><option value="">Sin separar</option></select></label>
-    <label>Prueba <select id="lab-method"><option value="anova">ANOVA</option><option value="descriptive">Solo descriptivos</option><option value="duncan">ANOVA y Duncan</option><option value="tukey">ANOVA y Tukey</option><option value="lsd">ANOVA y LSD de Fisher</option><option value="kruskal">Kruskal–Wallis</option><option value="factorial">ANOVA factorial A × B</option><option value="split">Parcelas divididas</option><option value="repeated">Medidas repetidas · modelo mixto</option></select></label>
+    <label>Variable respuesta <select id="lab-response" required></select></label>
+    <label>Tratamiento / factor A <select id="lab-treatment" required></select></label>
+    <label>Prueba o diseño <select id="lab-method"><option value="anova">ANOVA</option><option value="descriptive">Solo descriptivos</option><option value="duncan">ANOVA y Duncan</option><option value="tukey">ANOVA y Tukey</option><option value="lsd">ANOVA y LSD de Fisher</option><option value="kruskal">Kruskal–Wallis</option><option value="factorial">ANOVA factorial A × B</option><option value="split">Parcelas divididas</option><option value="repeated">Medidas repetidas · modelo mixto</option></select></label>
     <label id="lab-factor-field" hidden><span id="lab-factor-label">Segundo factor (B)</span> <select id="lab-factor"><option value="">Elegí una columna</option></select></label>
     <label id="lab-plot-id-field" hidden><span id="lab-plot-id-label">Identificador de parcela principal</span> <select id="lab-plot-id"><option value="">Elegí una columna</option></select><small id="lab-unit-help"></small></label>
     <label id="lab-unit-mode-field">Unidad experimental
@@ -164,15 +163,21 @@ title("Imagen adjunta")</pre>
      <select id="lab-unit-column"><option value="">Elegí una columna</option></select>
     </label>
     <label id="lab-fixed-effects-field" hidden>Efectos fijos <select id="lab-fixed-effects"><option value="interaction">Tratamiento × momento</option><option value="additive">Tratamiento + momento</option><option value="time">Solo momento</option><option value="treatment">Solo tratamiento</option></select></label>
-    <label>Nivel α <input id="lab-alpha" type="number" value="0.05" min="0.001" max="0.2" step="0.001" required></label>
    </div>
    <div id="lab-unit-options" hidden>
     <label><input id="lab-unit-aggregate" type="checkbox"> Promediar las submuestras de cada unidad antes del análisis</label>
     <p id="lab-unit-description"></p>
    </div>
    <p id="lab-unit-preview" role="status" aria-live="polite" hidden></p>
+   <details class="lab-config-extra">
+    <summary>Opciones avanzadas</summary>
+    <div class="lab-fields">
+    <label>Transformación <select id="lab-transform"><option value="">Escala original</option><option value="sqrt">Raíz de x + 0,5</option><option value="log">Log natural de x + 1</option><option value="asin">Arcoseno de raíz (proporción 0–1)</option><option value="percent">Arcoseno de raíz (porcentaje 0–100)</option></select></label>
+    <label>Bloque (opcional) <select id="lab-block"><option value="">Sin bloque</option></select></label>
+    <label>Separar análisis por (opcional) <select id="lab-stratum"><option value="">Sin separar</option></select></label>
+    <label>Nivel de significación (α) <input id="lab-alpha" type="number" value="0.05" min="0.001" max="0.2" step="0.001" required></label>
+    </div>
    <details class="lab-batch-picker"><summary>Analizar más variables <span id="lab-batch-count"></span></summary><div id="lab-batch" role="group" aria-label="Variables adicionales"></div></details>
-   <p id="lab-assumption-note">El ANOVA incluye automáticamente Shapiro–Wilk sobre los residuos y Levene centrado en la mediana.</p>
    <details class="lab-help">
     <summary>Cuándo usar Tukey, Duncan o LSD</summary>
     <ul>
@@ -181,32 +186,41 @@ title("Imagen adjunta")</pre>
      <li><strong>LSD de Fisher.</strong> Aquí se aplica con protección previa. Solo se ejecuta si el ANOVA del tratamiento es significativo. Con más de tres grupos, esa protección no garantiza el control fuerte del error familiar.</li>
     </ul>
    </details>
-   <label class="lab-optional-svg"><input type="checkbox" id="lab-svg-plots"> Exportación vectorial (SVG; puede requerir paquetes)</label>
+    <label class="lab-optional-svg"><input type="checkbox" id="lab-svg-plots"> Exportación vectorial (SVG; puede requerir paquetes)</label>
+   </details>
+   <p id="lab-assumption-note">TagoLab genera automáticamente los diagnósticos de supuestos cuando corresponden al análisis.</p>
+   <section class="lab-review" aria-labelledby="lab-review-title"><h3 id="lab-review-title">Antes de ejecutar</h3><p id="lab-analysis-review">Cargá una tabla para ver la configuración del análisis.</p><p id="lab-analysis-warning" role="status" hidden></p></section>
    <button type="submit" id="lab-run" disabled>Ejecutar en R</button>
   </form>
-  <details><summary>Código R</summary>
+  <details class="lab-code-panel"><summary>Editor de código R</summary>
    <label>Script de la sesión <textarea id="lab-code" rows="8" spellcheck="false">if (exists("datos")) print(head(datos))
 print(imagenes)</textarea></label>
-   <div class="lab-buttons"><button id="lab-run-code" type="button">Ejecutar código</button><button id="lab-download-code" type="button">Descargar .R para R de escritorio</button></div>
+   <p>Ejecutar código usa lo que está escrito acá; los selectores de arriba configuran el análisis guiado.</p>
+   <div class="lab-buttons"><button id="lab-run-code" type="button">Ejecutar código</button><button id="lab-download-code" type="button" title="Descarga el script reproducible con la carga, las ediciones y la configuración del análisis">Descargar .R para R de escritorio</button></div>
   </details>
   <progress id="lab-progress" aria-label="R está trabajando" hidden></progress>
   <p id="lab-status" role="status">R se inicia al usar el laboratorio por primera vez.</p>
  </section>
  <section class="lab-card lab-results" aria-labelledby="lab-results">
-  <div class="lab-result-title"><h2 id="lab-results">Resultados</h2><div class="lab-buttons"><button id="lab-download" type="button" disabled>Descargar TXT</button><button id="lab-download-csv" type="button" aria-controls="lab-result-csv-menu" aria-expanded="false" disabled>Descargar tablas de resultados (CSV)</button></div></div>
+  <div class="lab-result-title"><h2 id="lab-results">Resultados</h2><div class="lab-buttons"><button id="lab-download" type="button" title="Descarga la salida completa de R, incluidas notas y advertencias" disabled>Descargar TXT</button><button id="lab-download-csv" type="button" title="Descarga tablas de resultados individuales para Excel o Calc" aria-controls="lab-result-csv-menu" aria-expanded="false" disabled>Descargar tablas de resultados (CSV)</button></div></div>
   <div id="lab-result-csv-menu" class="lab-buttons" hidden></div>
-  <div id="lab-summary"></div>
-  <details id="lab-console" open><summary>Salida de R</summary><pre id="lab-output" tabindex="0">Los resultados aparecen aquí.</pre></details>
+  <p id="lab-results-empty">Cuando ejecutes un análisis, vas a ver acá los gráficos y las tablas.</p>
   <section id="lab-graphics" hidden aria-labelledby="lab-graphics-title">
-   <h3 id="lab-graphics-title">Gráficos de R</h3>
-   <div id="lab-plots"></div>
+   <h3 id="lab-graphics-title">Vista de gráficos</h3>
+   <div id="lab-plot-feature"></div>
   </section>
+  <section id="lab-tables" hidden aria-labelledby="lab-tables-title">
+   <h3 id="lab-tables-title">Tablas y resumen</h3>
+   <div id="lab-summary"></div>
+  </section>
+  <details id="lab-more-plots" hidden><summary>Más gráficos <span id="lab-plot-count"></span></summary><div id="lab-plots"></div></details>
+  <details id="lab-console"><summary>Salida completa de R</summary><pre id="lab-output" tabindex="0">Los resultados aparecen aquí.</pre></details>
  </section>
 </main>
 <script src="navegacion.js?v=7"></script>
 <script src="pie-institucional.js?v=2"></script>
 <script src="tagolab-entrada.js" defer></script>
 <script src="tagolab-repro.js?v=2" defer></script>
-<script src="lemarlab.js?v=17-auditoria" defer></script>
+<script src="lemarlab.js?v=18-usabilidad" defer></script>
 <script src="regreso-pv.js?v=1" defer></script></body>
 </html>
