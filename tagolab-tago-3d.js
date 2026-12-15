@@ -4,7 +4,7 @@
 const mountTago3D=(()=>{
   let modelPromise;
   async function model(){
-    const r=await fetch("tagolab-tago-figura.bin?v=2");
+    const r=await fetch("tagolab-tago-figura.bin?v=3");
     if(!r.ok)throw new Error("Modelo no disponible");
     const decoded=r.body.pipeThrough(new DecompressionStream("gzip"));
     const src=await new Response(decoded).json();
@@ -114,6 +114,7 @@ const mountTago3D=(()=>{
     }
     try{draw=webgl(canvas,indices);}catch{cpu();}
     const output=new Float32Array(count*6),poses=[];
+    const choreography=typeof createTagoChoreography==="function"?createTagoChoreography():null;
     let raf=0,prior=performance.now(),lastDraw=-Infinity,time=0,working=true,gesture="",gTime=0,
       speaking=false,sTime=0,wordTime=0,word="",yaw=-.14,pitch=0,drive=0,blink=0,jaw=0,wide=1,hover=false,visible=true,drewStatic=false;
     canvas.addEventListener("webglcontextlost",e=>{
@@ -174,6 +175,10 @@ const mountTago3D=(()=>{
       const tap=impatient*Math.max(0,Math.sin(gTime*17));
       const nodAngle=nod*.19*Math.max(0,Math.sin(gTime*9.6));
       const root=trs(pitch,yaw,paused?0:.019*Math.sin(time*1.16));
+      const clip=choreography?.sample(time,{speaking,writing:actor.dataset.writing==="true",
+        tone:guide.dataset.tone,hover,gesture,paused});
+      if(clip&&actor.dataset.clip!==clip.id)actor.dataset.clip=clip.id;
+      const lid=clamp(blink-(clip?.joints.blink?.[4]||0)+.4*rest);
       for(let index=0;index<parts.length;index++){
         const {name,parent,pivot,data,first}=parts[index];
         let rm=eye(),pos=pivot.slice();
@@ -193,16 +198,33 @@ const mountTago3D=(()=>{
         if(name==="foreL")rm=trs(.14*stretch,0,-.095*stretch);
         if(name==="legR"){rm=trs(-.05*tap,0,-.017*impatient);pos[1]+=.035*tap;}
         if(name==="book")rm=trs(drive*-.15+.10*cheer,paused?0:Math.sin(time*2.0)*.026,.05*drive);
+        const more=clip?.joints[name];
+        if(more){
+          rm=mul(rm,trs(more[0],more[1],more[2]));
+          pos[0]+=more[3];pos[1]+=more[4];pos[2]+=more[5];
+        }
         const [pm,pt]=parent<0?[root,[0,0,0]]:poses[parent];
         const m=mul(pm,rm),tr=plus(pt,vec(pm,pos));
         poses[index]=[m,tr];
         for(let i=0,k=first*6;i<data.length;i+=7,k+=6){
-          const x=data[i]/4096,y=data[i+1]/4096,z=data[i+2]/4096;
+          let x=data[i]/4096,y=data[i+1]/4096,z=data[i+2]/4096;
+          if(name==="portrait"&&z>.055){
+            // Move the authentic photo with the geometry. No substitute eyes or duplicate lips.
+            const hx=(x+.019)/.085,hy=(y-.239)/.069;
+            if(Math.abs(hx)<2.4&&Math.abs(hy)<2.4){
+              const lips=Math.exp(-1.4*(hx*hx+hy*hy));
+              y-=lips*.036*jaw;
+              x+=lips*(x+.019)*(wide-1)*.58;
+              z+=lips*.008*jaw;
+            }
+            const upper=(y-.406)/.028,eyeX=(Math.abs(x+.035)-.074)/.047;
+            if(Math.abs(upper)<2&&Math.abs(eyeX)<2)y-=.50*lid*(y-.406)*Math.exp(-(eyeX*eyeX+upper*upper));
+          }
           const vx=m[0]*x+m[1]*y+m[2]*z+tr[0],vy=m[3]*x+m[4]*y+m[5]*z+tr[1],vz=m[6]*x+m[7]*y+m[8]*z+tr[2];
           const nz=(m[6]*data[i+3]+m[7]*data[i+4]+m[8]*data[i+5])/127;
           const norm=Math.max(.36,Math.hypot(data[i+3],data[i+4],data[i+5])/127);
           const nx=(m[0]*data[i+3]+m[1]*data[i+4]+m[2]*data[i+5])/127,ny=(m[3]*data[i+3]+m[4]*data[i+4]+m[5]*data[i+5])/127;
-          const l=clamp(.69+.36*Math.max(0,(-.36*nx+.60*ny+.71*nz)/norm)+.095*Math.max(0,(.63*nx+.21*ny-.36*nz)/norm));
+          const l=name==="portrait"?clamp(.92+.11*nz+.043*ny):clamp(.69+.36*Math.max(0,(-.36*nx+.60*ny+.71*nz)/norm)+.095*Math.max(0,(.63*nx+.21*ny-.36*nz)/norm));
           const pers=1/(1-vz*.095);
           output[k]=vx*s*ratio*pers;output[k+1]=(vy-1.44)*s*pers;output[k+2]=-vz*.7;
           const c=rgb[data[i+6]];

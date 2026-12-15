@@ -152,7 +152,7 @@
   let checkKey="", checkValue=null, checkTimer=0, checkRevision=0, checkPending=false;
   const actor=box.querySelector(".tago-actor");
   const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
-  let paused=false, gestureTimer=0, dialogTimer=0, gestureVersion=0, idleCursor=0;
+  let paused=false, gestureTimer=0, dialogTimer=0, gestureVersion=0;
   let lastMood="", lastCelebratedGraph="", lastCelebratedRun="";
   let noteTimer=0, lastTableRevision=0, notes=[];
   const audio=typeof tagoAudio==="undefined"?null:tagoAudio;
@@ -298,7 +298,7 @@
     if(!opts.celebrate){
       actor.dataset.writing="true";
       clearTimeout(noteTimer);
-      noteTimer=setTimeout(()=>{delete actor.dataset.writing;},1850);
+      noteTimer=setTimeout(()=>{delete actor.dataset.writing;},4700);
     }
     if(!voice?.active)audio?.play(opts.celebrate?"success":"write");
   }
@@ -350,27 +350,14 @@
     }));
   }
 
-  const idle=[
-    {move:"shift",ms:2200,line:"Cuando quieras, seguimos."},
-    {move:"stretch",ms:2850,line:"Me estiro un poco mientras revisás."},
-    {move:"wave",ms:2250,line:"Estoy acá si necesitás una mano."},
-    {move:"rest",ms:2700,line:"Hago una pausa mientras revisás."},
-    {move:"impatient",ms:2400,line:"Dale, seguimos cuando estés listo."},
-    {move:"point",ms:2300,line:"Podés volver al paso anterior si querés."}
-  ];
   function idleLoop(){
     setTimeout(()=>{
-      if(!motionOff()&&!box.hidden&&!taskBusy&&!tagoPlotRunning&&!actor.dataset.gesture&&el("mini-speech").hidden&&el("actor-aside").hidden){
-        const entry=idle[idleCursor++%idle.length];
-        pose(entry.move,entry.ms);
-        if(!voice?.active && idleCursor%3===2)voiceLine(entry.line,true);
-      }
       if(!nudged&&readySince&&Date.now()-readySince>47000&&canTalk()&&!voice?.active&&!taskBusy&&!tagoPlotRunning){
         nudged=true;pose("impatient",2200);
         sayShort("Dale, cuando estés listo, tocá Ejecutar en erre. Después te cuento qué encontró el modelo.");
       }
       idleLoop();
-    },8500+(idleCursor%4)*1100);
+    },8200);
   }
   function react(s,state){
     if(state.tone!==lastMood){
@@ -409,7 +396,7 @@
       photo.onerror=()=>{box.dataset.art="symbol";};
       photo.src="../proteccion-vegetal/imagenes/terapeutica.png";
     };
-    render.src="tagolab-tago-3d-respaldo.webp?v=2";
+    render.src="tagolab-tago-3d-respaldo.webp?v=3";
   }
   setArt();
   try{if(localStorage.getItem("tagolab-tago-guide-side")==="left")box.dataset.side="left";}catch{}
