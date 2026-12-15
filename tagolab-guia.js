@@ -1,0 +1,282 @@
+"use strict";
+
+(() => {
+  const $ = id => document.getElementById("lab-"+id);
+  if(! $("form") || typeof guidedTagoSignature!=="function")return;
+
+  const steps=[
+    ["Datos","Cargar y validar datos","La tabla reúne tus observaciones. Revisá encabezados, separador y decimal. NA es un dato faltante; 0 es un valor. El respaldo local conserva la última tabla aplicada.","Confundir un cero con un faltante o importar números como texto cambia qué registros entran en el análisis."],
+    ["Diseño","Unidad experimental y diseño","La unidad es lo que recibió el tratamiento. Factor A es el tratamiento; B es una segunda condición o un momento. Un bloque agrupa unidades comparables. En parcelas divididas y medidas repetidas identificá la parcela principal o la unidad medida.","Diez plantas de una misma fila no son diez réplicas si el tratamiento se asignó a la fila. Si corresponde, promediá dentro de cada unidad y condición, no entre unidades."],
+    ["Chequeo","Opciones avanzadas y chequeo previo","La transformación cambia la escala del modelo; α es el umbral que fijás antes de ver los resultados. Confirmá tus elecciones en «Antes de ejecutar».","La transformación debe tener sentido para la variable y su rango. Un cero no se elimina automáticamente, y un p bajo no mide el tamaño del efecto."],
+    ["Resultados","Ejecutar en R y leer resultados","Revisá cuántas observaciones y unidades se analizaron, y los diagnósticos de residuos. Si hay un post hoc válido, las letras (CLD) resumen sus comparaciones. TXT guarda la salida; CSV las tablas; .R permite reproducir el trabajo.","Un p alto no demuestra igualdad. Mirá también las medias, la incertidumbre y si el modelo respetó el diseño."],
+    ["Gráfico","Personalizar el gráfico y exportar","Tipo de gráfico, leyenda, paleta y texto cambian la presentación, no el modelo. Los controles atenuados no aplican a ese tipo. SVG es vectorial; si falta soporte, usá PNG.","No mezcles letras o barras de error de otro ajuste. La vista previa del código y el .R conservan el último gráfico generado."]
+  ];
+  const focusHelp={
+    file:"CSV y Excel: cargá una fila de encabezados únicos y una fila por observación.",
+    format:"Separador y decimal: una coma decimal no es lo mismo que la coma que separa columnas.",
+    "sheet-preview":"Editor de tabla: aplicá los cambios para que entren en el análisis. Tu archivo original no se modifica.",
+    "backup-restore":"Respaldo: recupera la última tabla aplicada en este navegador, no los resultados.",
+    response:"Respuesta: es lo que mediste, por ejemplo peso seco. Para estas pruebas debe ser numérica.",
+    treatment:"Tratamiento (factor A): identifica qué condición le asignaste a cada unidad.",
+    block:"Bloque: agrupa unidades comparables (por ejemplo, dentro del mismo invernadero). No lo confundas con el ID individual.",
+    factor:"Factor B: segunda condición probada o momento de medición si seguís la misma unidad.",
+    "plot-id":"ID de parcela o unidad: le dice a R qué observaciones pertenecen a la misma parcela o individuo.",
+    "unit-mode":"Unidad experimental: lo que recibió la asignación del tratamiento, no necesariamente cada medición.",
+    "unit-column":"Columna de unidad: ayuda a reunir registros que comparten una asignación.",
+    "unit-aggregate":"Promediar: sirve para submuestras de una misma unidad, no para borrar réplicas independientes.",
+    method:"Diseño: elegilo según cómo se asignaron los tratamientos y cómo se tomaron las mediciones.",
+    transform:"Transformación: raíz(x + 0,5) admite x ≥ −0,5; log(x + 1), x > −1; arcoseno requiere proporciones 0–1 o porcentajes 0–100. Todas admiten cero.",
+    alpha:"Alfa: umbral para la prueba. Elegilo antes de mirar los datos; no lo ajustes para obtener significancia.",
+    stratum:"Separar por: ejecuta un análisis por nivel. No es equivalente a probar una interacción.",
+    run:"Ejecutar en R ajusta el modelo guiado con la tabla aplicada y la configuración de arriba.",
+    "download-code":"El .R conserva el análisis ejecutado, los datos y el código del último gráfico generado.",
+    "download-csv":"El CSV contiene tablas estructuradas. Podés elegir separador y decimal de exportación.",
+    "download":"El TXT guarda la salida de R, incluidos avisos y supuestos.",
+    "plot-type":"Elegí según lo que querés mirar: comparación, distribución, relación, evolución o composición.",
+    "plot-error":"Barras: EE, DE e intervalo de confianza comunican cosas distintas. Revisá qué dice la figura.",
+    "plot-letters":"Las letras solo corresponden a comparaciones post hoc compatibles. Compartir letra no prueba igualdad.",
+    "plot-legend":"La leyenda identifica series o categorías cuando el gráfico las necesita.",
+    "plot-order":"El orden de categorías cambia la presentación, no la asignación del tratamiento.",
+    "plot-text-scale":"El tamaño del texto también queda guardado en el código del gráfico.",
+    "plot-fit":"La tendencia de un gráfico XY es descriptiva; no reemplaza la prueba del modelo.",
+    "plot-svg":"SVG se puede ampliar sin pixelar. Si WebR no tiene soporte, el PNG queda disponible."
+  };
+  const marks={wait:"…",attention:"!",success:"✓",teach:"?"};
+  const phase={wait:"Analizando",attention:"Por revisar",success:"¡Ahora sí!",teach:"Explicando"};
+  const domains={sqrt:"La raíz de x + 0,5 admite x ≥ −0,5.",log:"El logaritmo de x + 1 requiere x > −1.",asin:"La proporción debe estar entre 0 y 1.",percent:"El porcentaje debe estar entre 0 y 100."};
+  const mk=(step,tone,label,text,action="")=>({step,tone,label,text,action});
+  function assess(s){
+    if(!s.hasTable)return s.busy?mk(1,"wait","Revisando la tabla","Estoy esperando la lectura de los datos y la validación de los encabezados."):
+      mk(1,"attention","Primero, cargá tu tabla",s.analysisError||"Elegí un CSV, un Excel o recuperá tu respaldo local.","data");
+    if(s.busy){
+      const step=s.plotBusy?5:s.activeStep;
+      return mk(step,"wait",s.plotBusy?"Preparando el gráfico":"Trabajando en R","Esperá a que termine la operación. No cambié tu tabla ni tus elecciones desde la guía.");
+    }
+    if(s.dirtySheet)return mk(1,"attention","Hay cambios sin aplicar","Aplicá o descartá las ediciones antes de ejecutar. Así R usa la versión correcta.","data");
+    if(s.loadedJustNow)return mk(1,"success","¡Tabla cargada!","Ya podés revisar la tabla y elegir a qué unidad se asignó cada tratamiento.","setup");
+    if(s.setupMessage){
+      const advanced=/^Revisá α|Kruskal–Wallis no admite/i.test(s.setupMessage);
+      return mk(advanced?3:2,"attention",advanced?"Revisá las opciones":"Revisá el diseño",s.setupMessage,advanced?"advanced":"setup");
+    }
+    if(s.subsampleMessage)return mk(2,"attention","Revisá tu unidad",s.subsampleMessage,"setup");
+    if(s.domainWaiting)return mk(3,"wait","Comprobando la transformación","Reviso los datos que entrarían al modelo, después de agrupar si corresponde.");
+    if(s.domain?.bad>0)return mk(3,"attention","Hay datos fuera del rango",`${s.domain.bad} ${s.domain.bad===1?"valor preparado queda":"valores preparados quedan"} fuera del dominio. ${domains[s.transform]} Revisá la escala; no borres valores solo para que corra.`,"advanced");
+    if(s.analysis==="error")return mk(4,"attention","El análisis necesita revisión",s.analysisError||"No quedó un ajuste válido. Revisá los avisos antes de volver a ejecutar.","result");
+    if(s.analysis==="stale")return mk(4,"attention","Cambió el análisis","La tabla o la configuración cambió. Ejecutá de nuevo para que el informe y el gráfico correspondan a los datos vigentes.","run");
+    if(s.analysis==="ok"){
+      if(s.plot==="error")return mk(5,"attention","No se actualizó el gráfico",s.plotHint||"Revisá el tipo y las variables. Si hay una imagen anterior, no refleja esos cambios.","plot");
+      if(s.plot==="stale")return mk(5,"attention","Hay un gráfico pendiente",s.plotHint||"Si no se actualiza solo, tocá «Generar gráfico». El .R conserva el último gráfico generado.","plot");
+      if(s.plot==="ok")return mk(5,"success","¡Gráfico listo!",s.plotHint||"Podés descargar la figura. Estos ajustes visuales no cambiaron el modelo.","plot");
+      return mk(4,s.analysisError?"attention":"success",s.analysisError?"Hay resultados parciales":"¡Análisis listo!",s.analysisError||"Revisá el n analizado, los supuestos y las comparaciones antes de interpretar.","result");
+    }
+    if(s.transform&&s.domain&&(s.domain.zero||s.domain.negative)){
+      const d=s.domain;
+      return mk(3,"teach","La transformación admite estos datos",`Encontré ${d.zero} ceros y ${d.negative} valores negativos en los datos preparados. Están dentro del rango. ${domains[s.transform]} Confirmá si la escala responde a tu pregunta.`,"advanced");
+    }
+    if(s.transform)return mk(3,"teach","Revisá el rango antes de ejecutar",`${domains[s.transform]} Un cero por sí solo no invalida ninguna de estas transformaciones.`,"advanced");
+    return mk(4,"teach","Listo para ejecutar","Contrastá «Antes de ejecutar» con tu ensayo. Después, leé los diagnósticos junto con las medias y su variación.","run");
+  }
+
+  const avatar=`<span class="tago-guide-portrait-wrap" aria-hidden="true"><span class="tago-guide-portrait"><svg viewBox="0 0 48 48" fill="none"><path d="M8 28C6 14 19 8 34 10c0 14-6 24-18 22m-2 2L28 20" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="30" r="8" fill="#a7c6b3" stroke="currentColor" stroke-width="2.5"/><path d="m37 36 5 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="tago-guide-art"></span></span><span class="tago-guide-dot">?</span></span>`;
+  const box=document.createElement("aside");
+  box.className="tago-guide";
+  box.setAttribute("aria-label","Tago, guía de TagoLab");
+  box.innerHTML=`
+    <section class="tago-guide-card" id="tago-guide-panel" aria-labelledby="tago-guide-title" hidden>
+      <header class="tago-guide-header">${avatar}<div class="tago-guide-headcopy"><h2 id="tago-guide-title">Tago</h2><p>Guía de análisis · Terapéutica Vegetal</p></div>
+        <button type="button" class="tago-guide-icon-btn" data-tago-guide="side" aria-label="Cambiar de esquina" title="Cambiar de esquina"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2.5 6h14m-4-3.5L16.5 6l-4 3.5M17.5 14h-14m4-3.5L3.5 14l4 3.5"/></svg></button>
+        <button type="button" class="tago-guide-icon-btn" data-tago-guide="close" aria-label="Plegar guía" title="Plegar guía"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 10h10"/></svg></button>
+      </header>
+      <div class="tago-guide-inner">
+        <nav class="tago-guide-steps" aria-label="Etapas guiadas">${steps.map((s,i)=>`<button class="tago-guide-step" type="button" data-step="${i+1}" aria-label="Etapa ${i+1}: ${s[1]}">${i+1} ${s[0]}</button>`).join("")}</nav>
+        <div class="tago-guide-current" role="status" aria-live="polite"><strong data-tago-guide="state-label"></strong><p data-tago-guide="state-text"></p></div>
+        <section class="tago-guide-lesson" aria-labelledby="tago-guide-lesson-title"><h3 id="tago-guide-lesson-title"></h3><dl><dt>Qué es y para qué sirve</dt><dd data-tago-guide="lesson-what"></dd><dt>Por qué importa</dt><dd data-tago-guide="lesson-why"></dd></dl></section>
+        <div class="tago-guide-focus" data-tago-guide="focus" hidden><b>En el campo que estás usando</b><p data-tago-guide="focus-text"></p></div>
+        <div class="tago-guide-footer"><button type="button" class="tago-guide-action" data-tago-guide="action"></button><button type="button" class="tago-guide-follow" data-tago-guide="follow" hidden>Seguir mi progreso</button></div>
+        <a class="tago-guide-reference" href="../proteccion-vegetal/terapeutica-vegetal.html" target="_blank" rel="noopener">Personaje de la portada de Terapéutica Vegetal</a>
+      </div>
+    </section>
+    <button type="button" class="tago-guide-launch" data-tago-guide="launch" aria-expanded="false" aria-controls="tago-guide-panel" aria-label="Abrir la guía de Tago">${avatar}<span><strong>Tago</strong><small data-tago-guide="phase">Guía de análisis</small></span></button>`;
+  document.body.append(box);
+
+  const el=id=>box.querySelector(`[data-tago-guide="${id}"]`);
+  const panel=box.querySelector("#tago-guide-panel");
+  const lessonTitle=box.querySelector("#tago-guide-lesson-title");
+  const sameText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+  let chosen=null, lastFocus="", activeStep=1, frame=0, reveal=false, attempt=null, priorTable=false, loadedUntil=0;
+  let checkKey="", checkValue=null, checkTimer=0, checkRevision=0, checkPending=false;
+
+  function setArt(){
+    const photo=new Image();
+    photo.onload=()=>{box.dataset.art="photo";};
+    photo.onerror=()=>{box.dataset.art="symbol";};
+    photo.src="../proteccion-vegetal/imagenes/terapeutica.png";
+  }
+  setArt();
+  try{if(localStorage.getItem("tagolab-tago-guide-side")==="left")box.dataset.side="left";}catch{}
+
+  function updateDomain(sig,eligible){
+    if(!eligible){
+      clearTimeout(checkTimer);checkPending=false;
+      if(checkKey){checkKey="";checkValue=null;++checkRevision;}
+      return;
+    }
+    if(checkKey===sig)return;
+    checkKey=sig;checkValue=null;checkPending=true;
+    clearTimeout(checkTimer);
+    const rev=++checkRevision;
+    checkTimer=setTimeout(async()=>{
+      try{
+        if(taskBusy||tagoPlotRunning||rev!==checkRevision||!reveal){
+          if(rev===checkRevision)checkKey="";
+          return;
+        }
+        const ids=selectedTagoResponses().filter(i=>Number.isSafeInteger(i)&&i>0&&i<=tableColumns.length);
+        const exprs=ids.map(i=>analysisScript(i,false,"guide-transform"));
+        const engine=await startR();
+        if(taskBusy||tagoPlotRunning||rev!==checkRevision||!reveal){if(rev===checkRevision)checkKey="";return;}
+        const value=await engine.evalR("Reduce(function(a,b) a+b, list("+exprs.join(",")+"), init=c(0,0,0))");
+        let summary;
+        try{summary=await value.toArray();}finally{await engine.destroy(value);}
+        if(rev===checkRevision&&sig===guidedTagoSignature())checkValue={bad:summary[0],zero:summary[1],negative:summary[2]};
+      }catch{ /* The regular validation explains configuration/data errors. */ }
+      finally{if(rev===checkRevision){checkPending=false;schedule();}}
+    },170);
+  }
+
+  function readPanel(){
+    const transform=$("transform").value, sig=guidedTagoSignature();
+    const rawWarning=$("analysis-warning");
+    let setupMessage=rawWarning.hidden?"":rawWarning.textContent.trim();
+    if(!priorTable&&currentTable&&!taskBusy){loadedUntil=Date.now()+1050;setTimeout(schedule,1100);}
+    if(!taskBusy)priorTable=currentTable;
+    if(setupMessage.includes("unidad experimental")&&!$("subsamples-review").hidden)
+      setupMessage+=" Hay más de un registro en algunas celdas: revisá si son unidades independientes o submuestras.";
+    const duplicateKnown=$("unit-preview").textContent.includes("Hay submuestras:")&&!$("unit-preview").hidden;
+    const subsampleMessage=duplicateKnown?"Hay registros que comparten el mismo identificador de unidad. Confirmá cómo se asignó el tratamiento y recién entonces elegí si corresponde promediar.":"";
+    const busy=taskBusy||tagoPlotRunning;
+    updateDomain(sig,reveal&&currentTable&&!busy&&!!transform&&!setupMessage&&!subsampleMessage&&!sheetEdits.size);
+    const ctx=plotCurrentContext();
+    const current=tagoPlotSignature===sig && !!ctx;
+    const status=$("status").textContent.trim();
+    const notes=lastOutput.split(/\r?\n/);
+    const modelFailure=notes.find(line=>line.startsWith("Análisis no disponible:")||line.includes("No quedan observaciones completas."));
+    let analysis="none",analysisError="";
+    if(current){analysis="ok";analysisError=modelFailure||"";}
+    else if(attempt===sig&&!busy&&status&&!/Sesión de R activa/.test(status)){
+      analysis="error";analysisError=status.slice(0,260);
+    }else if(tagoPlotSignature===sig&&attempt===sig&&!busy&&$("results-empty").hidden){
+      analysis="error";analysisError=modelFailure||"No quedaron observaciones suficientes para obtener un ajuste válido.";
+    }else if(tagoPlotContexts.length){analysis="stale";}
+    let plot="none",plotHint="";
+    if(current){
+      const q=catalogChoices(ctx), plotStatus=$("plot-custom-status").textContent.trim();
+      if(plotStatus.startsWith("No se actualizó el gráfico.")){plot="error";plotHint=plotStatus;}
+      else if(q.missing){plot="stale";plotHint=q.missing;}
+      else if(tagoPlotMade){
+        try{plot=$("plot-r-code").textContent===buildCustomTagoPlot(ctx)?"ok":"stale";}catch{plot="stale";}
+      }
+      if(plot==="ok"&&plotStatus.includes("PNG")&&!$("plot-custom-output").querySelector('a[download$=".svg"]'))
+        plotHint="El gráfico está listo en PNG. WebR no pudo producir el SVG en esta sesión.";
+    }
+    if(!currentTable&&!busy&&status&&!/Sesión de R activa/.test(status))analysisError=status.slice(0,240);
+    return {hasTable:currentTable,loadedJustNow:Date.now()<loadedUntil,busy,plotBusy:tagoPlotRunning,activeStep,domain:checkValue,domainWaiting:checkPending,transform,setupMessage,subsampleMessage,dirtySheet:sheetEdits.size>0,analysis,analysisError,plot,plotHint};
+  }
+
+  const actions={
+    data:["Ir a la tabla",()=>$("sheet-apply")&&!$("sheet-apply").disabled?$("sheet-apply"):$("file")],
+    setup:["Revisar el diseño",()=>{
+      if(!$("response").value)return $("response");
+      const method=$("method").value;
+      if(["factorial","repeated","split"].includes(method)&&!$("factor").value)return $("factor");
+      if(["repeated","split"].includes(method)&&!$("plot-id").value)return $("plot-id");
+      if(["row","column"].includes($("unit-mode").value)&&!$("unit-column").value)return $("unit-column");
+      if(!$("unit-options").hidden && !$("unit-aggregate").checked && $("unit-preview").textContent.includes("Hay submuestras:"))return $("unit-aggregate");
+      return ["repeated","split"].includes(method)?$("method"):$("unit-mode");
+    }],
+    advanced:["Revisar transformación",()=>$("transform")],
+    run:["Ir a Ejecutar en R",()=>$("run")],
+    result:["Ver resultados",()=>$("results")],
+    plot:["Ir al panel de gráficos",()=>$("plot-custom")]
+  };
+  let rendered=null;
+  function render(){
+    frame=0;
+    const fs=document.fullscreenElement;
+    box.hidden=!!fs&&!fs.contains(box);
+    if(box.hidden)return;
+    const s=readPanel(), live=assess(s);
+    if(!s.busy)activeStep=live.step;
+    let state=live;
+    if(chosen!==null&&chosen!==live.step){
+      const msg=live.tone==="attention"||live.tone==="wait"?live.text:"Estás repasando este paso. Volvé al progreso para seguir tu sesión actual.";
+      state=mk(chosen,"teach","Estás repasando la guía",msg,["data","setup","advanced","run","plot"][chosen-1]);
+    }
+    rendered=state;box.dataset.tone=state.tone;
+    for(const dot of box.querySelectorAll(".tago-guide-dot"))sameText(dot,marks[state.tone]);
+    sameText(el("phase"),phase[state.tone]);
+    el("launch").setAttribute("aria-label",(reveal?"Plegar":"Abrir")+" la guía de Tago · "+phase[state.tone]);
+    sameText(el("state-label"),state.label);sameText(el("state-text"),state.text);
+    const lesson=steps[state.step-1];sameText(lessonTitle,state.step+". "+lesson[1]);
+    sameText(el("lesson-what"),lesson[2]);sameText(el("lesson-why"),lesson[3]);
+    for(const button of box.querySelectorAll("[data-step]")){
+      if(Number(button.dataset.step)===state.step)button.setAttribute("aria-current","step");
+      else button.removeAttribute("aria-current");
+    }
+    const action=actions[state.action], target=action?.[1]();
+    el("action").hidden=!target||target.hidden;
+    if(action)sameText(el("action"),action[0]);
+    el("follow").hidden=chosen===null;
+    el("focus").hidden=!lastFocus;
+    sameText(el("focus-text"),lastFocus);
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(render);}
+  function toggle(open,focus=false){
+    reveal=open;panel.hidden=!open;el("launch").setAttribute("aria-expanded",String(open));
+    if(!open&&focus)el("launch").focus();
+    schedule();
+  }
+  box.addEventListener("click",event=>{
+    const target=event.target.closest("button");
+    if(!target)return;
+    if(target.dataset.step){chosen=Number(target.dataset.step);schedule();return;}
+    const kind=target.getAttribute("data-tago-guide");
+    if(kind==="launch")toggle(!reveal);
+    if(kind==="close")toggle(false,true);
+    if(kind==="follow"){chosen=null;schedule();}
+    if(kind==="side"){
+      box.dataset.side=box.dataset.side==="left"?"right":"left";
+      try{localStorage.setItem("tagolab-tago-guide-side",box.dataset.side);}catch{}
+    }
+    if(kind==="action"){
+      const dest=actions[rendered?.action]?.[1]();
+      if(!dest||dest.hidden)return;
+      if(dest instanceof HTMLDetailsElement)dest.open=true;
+      for(let n=dest.parentElement;n;n=n.parentElement)if(n instanceof HTMLDetailsElement)n.open=true;
+      toggle(false);
+      dest.scrollIntoView({block:"center",behavior:"instant"});
+      const focus=dest instanceof HTMLDetailsElement?dest.querySelector("summary"):dest;
+      if(!focus.matches("input,select,button,a,textarea,summary,[tabindex]"))focus.setAttribute("tabindex","-1");
+      focus.focus({preventScroll:true});
+    }
+  });
+  box.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&reveal){event.preventDefault();event.stopPropagation();toggle(false,true);}
+  });
+  $("form").addEventListener("submit",()=>{attempt=guidedTagoSignature();activeStep=4;schedule();},true);
+  for(const id of ["load","example","backup-restore","sheet-apply"])$(id)?.addEventListener("click",()=>{activeStep=1;schedule();},true);
+  document.addEventListener("focusin",event=>{
+    if(box.contains(event.target))return;
+    const target=event.target.closest("[id]");
+    const key=target?.id?.startsWith("lab-")?target.id.slice(4):"";
+    lastFocus=focusHelp[key]||"";
+    schedule();
+  });
+  const monitor=document.querySelector(".lab-layout");
+  for(const type of ["change","input","toggle"])monitor.addEventListener(type,schedule,true);
+  document.addEventListener("fullscreenchange",schedule);
+  const observer=new MutationObserver(schedule);
+  for(const id of ["status","engine-status","progress","data-status","analysis-warning","subsamples-review","unit-preview","results-empty","plot-custom-status","plot-custom-help","plot-r-code","plot-custom-output","plot-build"])
+    if($(id))observer.observe($(id),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","disabled"]});
+  schedule();
+})();

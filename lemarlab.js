@@ -764,6 +764,17 @@ function analysisScript(response, batch, preview = false) {
   ${countOnly ? (unitColumn ? "c(n_registros_validos, n_unidades, length(miembros), as.integer(any(lengths(miembros)>1L)), excluidas_completas, no_identificables)" : "c(n_registros_validos, n_unidades, n_registros_validos, 0L, excluidas_completas, no_identificables)") : ""}
 `;
   if (countOnly) return `local({${preparation}})`;
+  const transformation = {
+    sqrt: ["sqrt(x + 0.5)", "x < -0.5"],
+    log: ["log(x + 1)", "x <= -1"],
+    asin: ["asin(sqrt(x))", "x < 0 | x > 1"],
+    percent: ["asin(sqrt(x / 100))", "x < 0 | x > 100"]
+  }[get("transform").value];
+  // Read-only preview for Tago. Use the same prepared units and domain as the analysis.
+  if (preview === "guide-transform") return `local({${preparation}
+    x <- tabla$y
+    c(sum(${transformation ? transformation[1] : "rep(FALSE,length(x))"}),sum(x==0),sum(x<0))
+  })`;
   if (preflight) return `local({${preparation}
   ${replicateValidationR}
   bloques <- split(tabla, tabla$condicion, drop=TRUE)
@@ -772,12 +783,6 @@ function analysisScript(response, batch, preview = false) {
   })`;
   const fixed = ({interaction:"tratamiento * factorB",additive:"tratamiento + factorB",time:"factorB",treatment:"tratamiento"})[get("fixed-effects").value] || "tratamiento * factorB";
   const alpha = Number(get("alpha").value);
-  const transformation = {
-    sqrt: ["sqrt(x + 0.5)", "x < -0.5"],
-    log: ["log(x + 1)", "x <= -1"],
-    asin: ["asin(sqrt(x))", "x < 0 | x > 1"],
-    percent: ["asin(sqrt(x / 100))", "x < 0 | x > 100"]
-  }[get("transform").value];
   const comparison = {
     duncan: ["duncan.test", "Duncan"],
     tukey: ["HSD.test", "Tukey"],
