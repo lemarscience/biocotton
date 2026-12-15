@@ -4,7 +4,7 @@
 const mountTago3D=(()=>{
   let modelPromise;
   async function model(){
-    const r=await fetch("tagolab-tago-figura.bin?v=1");
+    const r=await fetch("tagolab-tago-figura.bin?v=2");
     if(!r.ok)throw new Error("Modelo no disponible");
     const decoded=r.body.pipeThrough(new DecompressionStream("gzip"));
     const src=await new Response(decoded).json();
@@ -115,7 +115,7 @@ const mountTago3D=(()=>{
     try{draw=webgl(canvas,indices);}catch{cpu();}
     const output=new Float32Array(count*6),poses=[];
     let raf=0,prior=performance.now(),lastDraw=-Infinity,time=0,working=true,gesture="",gTime=0,
-      speaking=false,sTime=0,wordTime=0,word="",yaw=-.10,pitch=0,drive=0,blink=0,jaw=0,wide=1,hover=false,visible=true,drewStatic=false;
+      speaking=false,sTime=0,wordTime=0,word="",yaw=-.14,pitch=0,drive=0,blink=0,jaw=0,wide=1,hover=false,visible=true,drewStatic=false;
     canvas.addEventListener("webglcontextlost",e=>{
       e.preventDefault();
       try{cpu();actor.dataset.engine=engine;drewStatic=false;wake();}
@@ -149,7 +149,7 @@ const mountTago3D=(()=>{
       if(beat!==word){word=beat;wordTime=time;}
       if(paused){yaw=-.12;pitch=0;drive=0;blink=0;jaw=0;wide=1;}
       else{
-        yaw=mix(yaw,-.13+Math.sin(time*1.02)*.20+(hover?.22:0),1-Math.exp(-3.7*dt));
+        yaw=mix(yaw,-.13+Math.sin(time*1.02)*.17+(hover?.22:0),1-Math.exp(-3.7*dt));
         pitch=mix(pitch,.021*Math.sin(time*1.2),1-Math.exp(-5*dt));
         drive=mix(drive,actor.dataset.writing==="true"?1:0,1-Math.exp(-8*dt));
         const k=(time+.7)%(4.9+Math.sin(time*.19)*.38);
@@ -168,20 +168,30 @@ const mountTago3D=(()=>{
       const lift=paused?0:Math.sin(time*1.4)*.021;
       const amount=paused?0:clamp(gTime/.34)*clamp((1.95-gTime)/.46);
       const wave=gesture==="wave"?amount:0, cheer=gesture==="celebrate"?amount:0, think=gesture==="think"?amount:0,
-        point=gesture==="point"?amount:0;
+        point=gesture==="point"?amount:0, nod=gesture==="nod"?amount:0, notice=gesture==="notice"?amount:0,
+        stretch=gesture==="stretch"?amount:0, rest=gesture==="rest"?amount:0,
+        impatient=gesture==="impatient"?amount:0, cap=gesture==="cap"?amount:0;
+      const tap=impatient*Math.max(0,Math.sin(gTime*17));
+      const nodAngle=nod*.19*Math.max(0,Math.sin(gTime*9.6));
       const root=trs(pitch,yaw,paused?0:.019*Math.sin(time*1.16));
       for(let index=0;index<parts.length;index++){
         const {name,parent,pivot,data,first}=parts[index];
         let rm=eye(),pos=pivot.slice();
-        if(name==="body"){rm=trs(.018*drive,paused?0:Math.sin(time*1.38)*.071+.09*drive,paused?0:.035*Math.sin(time*1.20)-.059*think);pos[1]+=lift;}
-        if(name==="head")rm=trs(-.11*drive+.11*think+cheer*.18*Math.sin(gTime*10)+jaw*.049,paused?0:Math.sin(time*1.56)*.117-.16*think,-.063*think+.086*wave+.061*jaw);
-        if(name==="blink")rm=trs(0,0,0,1,1-.91*blink,1);
-        if(name==="mouth"){rm=trs(0,0,0,wide,.36+jaw*1.65,1);pos[1]-=jaw*.013;}
+        if(name==="body"){rm=trs(.018*drive-.11*stretch+.075*rest,paused?0:Math.sin(time*1.38)*.073+.09*drive-.14*impatient,
+          paused?0:.035*Math.sin(time*1.20)-.059*think+.055*notice-.085*rest);
+          pos[0]-=.025*rest;pos[1]+=lift+.036*stretch-.040*rest+.012*tap;}
+        if(name==="head")rm=trs(-.11*drive+.11*think+cheer*.18*Math.sin(gTime*10)+jaw*.049-nodAngle-
+          .14*rest+.11*stretch+.12*notice,paused?0:Math.sin(time*1.56)*.117-.16*think-.25*impatient,
+          -.063*think+.086*wave+.061*jaw+.19*rest-.065*cap);
+        if(name==="blink")rm=trs(0,0,0,1,Math.max(.06,1-.91*blink-.56*rest+.06*notice),1);
+        if(name==="mouth"){rm=trs(0,0,0,wide,.25+jaw*1.67+cheer*.37,1);pos[1]-=jaw*.013;}
         if(name==="jaw"){rm=trs(jaw*.08,0,0);pos[1]-=jaw*.031;}
-        if(name==="armR")rm=trs(-.14*drive+.16*think,-.10*wave,(1.86+Math.sin(gTime*15)*.22)*wave+.55*cheer+.58*point+.035*drive*Math.sin(time*13));
-        if(name==="foreR")rm=trs(.12*drive+.95*wave,-.37*wave,.6*wave+.25*think+.11*point);
+        if(name==="armR")rm=trs(-.14*drive+.16*think,-.10*wave,(1.86+Math.sin(gTime*15)*.22)*wave+.55*cheer+.58*point+.035*drive*Math.sin(time*13)+.68*stretch+1.12*cap+.12*notice-.16*rest);
+        if(name==="foreR")rm=trs(.12*drive+.95*wave+.49*cap-.15*stretch,-.37*wave-.18*cap,.6*wave+.25*think+.11*point+.90*cap-.16*notice);
         if(name==="handR")rm=trs(-.23*drive*Math.sin(time*13),.20*wave,Math.sin(gTime*20)*.39*wave);
-        if(name==="armL")rm=trs(0,.14*cheer,-.34*cheer);
+        if(name==="armL")rm=trs(0,.14*cheer,-.34*cheer-.57*stretch+.065*rest);
+        if(name==="foreL")rm=trs(.14*stretch,0,-.095*stretch);
+        if(name==="legR"){rm=trs(-.05*tap,0,-.017*impatient);pos[1]+=.035*tap;}
         if(name==="book")rm=trs(drive*-.15+.10*cheer,paused?0:Math.sin(time*2.0)*.026,.05*drive);
         const [pm,pt]=parent<0?[root,[0,0,0]]:poses[parent];
         const m=mul(pm,rm),tr=plus(pt,vec(pm,pos));

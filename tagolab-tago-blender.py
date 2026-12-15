@@ -1,10 +1,26 @@
-"""Build Tago in Blender. Run: blender -b -t 4 --python tago-blender.py."""
+"""Build Tago in Blender: blender -b -t 4 --python tagolab-tago-blender.py.
+For the facial projection, save the Terapéutica Vegetal cover as portada.png:
+https://lemarscience.github.io/proteccion-vegetal/imagenes/terapeutica.png
+Run from a directory containing site/; the Blender scene is saved beside it."""
 import bpy, math, gzip, json
 from mathutils import Vector
 from math import pi
 from pathlib import Path
 out=Path.cwd()
+# Reference: Terapéutica Vegetal cover, Protección Vegetal.
+# Keep a local portada.png in the build directory to project the original skin/facial-hair colors.
+refPath=out/"portada.png"
+reference=None
 bpy.ops.wm.read_factory_settings(use_empty=True)
+if refPath.exists():
+    ref=bpy.data.images.load(str(refPath))
+    ref.colorspace_settings.name="sRGB"
+    import array
+    refPixels=array.array("f",[0])*(ref.size[0]*ref.size[1]*4)
+    ref.pixels.foreach_get(refPixels)
+    reference=(ref.size[0],ref.size[1],refPixels)
+    ref.pack()
+
 
 # Anatomical pivots in Blender coordinates. Front points toward negative Y.
 nodes={}
@@ -29,10 +45,10 @@ joint("book",(-.12,-.316,1.53),"body")
 joint("legR",(.16,0,1.15))
 joint("legL",(-.16,0,1.15))
 
-hexes={"skin":"c98b61","cheek":"d99870","nose":"ca825f","crease":"9e5a44","ear":"ab6b52",
-"beard":"777065","beardL":"aea495","brow":"65574a","hair":"776e60","white":"f3ede2","iris":"53634a","pupil":"1f2a24","glint":"ffffff",
-"lips":"9b5544","mouth":"442824","teeth":"ebe4d1","tongue":"ba695c","cap":"495438","capBand":"606c46","capBadge":"d0bc83","leaf":"354634",
-"shirt":"d4b78b","seam":"b29871","vest":"586849","vestDark":"444f37","vestBorder":"788561","zip":"c6b990","dark":"3d4532","pants":"595944","pocket":"686750","boots":"68513a","sole":"352d25","lace":"998467",
+hexes={"skin":"bf866b","cheek":"c28670","nose":"bd7a61","crease":"9e5a44","ear":"ab6b52",
+"beard":"7d7468","beardL":"b2a69a","brow":"604536","hair":"776e60","white":"dbc6b4","iris":"53634a","pupil":"1f2a24","glint":"ffffff",
+"lips":"9b5544","mouth":"442824","teeth":"ebe4d1","tongue":"ba695c","cap":"a08865","capBand":"b59b77","capBadge":"ae9370","leaf":"354634",
+"shirt":"d4b78b","seam":"b29871","vest":"47513e","vestDark":"353d30","vestBorder":"5e6852","zip":"c6b990","dark":"3d4532","pants":"595944","pocket":"686750","boots":"68513a","sole":"352d25","lace":"998467",
 "book":"334d46","paper":"f0e2ba","paperSide":"cab78a","ink":"526655","pencil":"c2a06a"}
 mats={}
 def lin(n):return n/12.92 if n<=.04045 else ((n+.055)/1.055)**2.4
@@ -83,8 +99,8 @@ def lathe(name,rings,mat,node,segments=20):
 def seam(name,a,b,r,mat,node):return capsule(name,a,b,r,mat,node,1)
 
 lathe("Camisa de campo",[(1.18,.245,.133,0),(1.22,.263,.155,0),(1.50,.253,.145,0),(1.82,.297,.155,0),(2.00,.326,.146,0),(2.09,.24,.113,0),(2.13,.12,.09,0)],"shirt","body")
-lathe("Chaleco de trabajo",[(1.17,.254,.15,-.005),(1.26,.272,.163,-.005),(1.57,.265,.16,-.006),(1.92,.31,.158,-.005),(2.023,.30,.146,0),(2.052,.22,.115,0)],"vest","body")
-ell("Cuello", (0,-.017,2.144),(.108,.101,.123),"skin","head")
+lathe("Chaleco de trabajo",[(1.17,.254,.15,-.005),(1.26,.272,.163,-.005),(1.57,.265,.16,-.006),(1.92,.321,.167,-.006),(2.023,.316,.153,-.002),(2.061,.264,.135,0)],"vest","body")
+ell("Cuello", (0,-.017,2.144),(.108,.101,.142),"skin","head")
 for q in (-1,1):
     ell("Cuello de camisa",(.091*q,-.113,2.039),(.099,.025,.054),"shirt","body",rot=(0,q*.43,0))
     box("Bolsillo de chaleco",(.145*q,-.151,1.82),(.155,.035,.156),"vestDark","body",.022,rot=(0,q*.065,0))
@@ -131,42 +147,108 @@ for q in (-1,1):
 seam("Lomo de libreta",(-.114,-.377,1.445),(-.114,-.418,1.61),.011,"book","book")
 capsule("Lápiz",(.342,-.352,1.54),(.037,-.436,1.635),.011,"pencil","handR")
 # Sculpt the head through elliptic profiles: narrower jaw, round temples, cheek planes.
-lathe("Cabeza",[(2.225,.068,.081,-.014),(2.25,.118,.116,-.025),(2.296,.154,.145,-.014),(2.369,.188,.169,-.014),(2.469,.199,.177,-.012),(2.56,.197,.169,.0),(2.658,.179,.148,.014),(2.702,.108,.10,.016)],"skin","head",28)
+profiles=[(2.211,.051,.059,-.027),(2.238,.097,.09,-.028),(2.27,.131,.116,-.024),
+ (2.32,.153,.138,-.023),(2.369,.169,.156,-.021),(2.419,.183,.164,-.018),(2.467,.187,.171,-.015),
+ (2.508,.181,.171,-.011),(2.55,.179,.165,-.004),(2.589,.174,.153,.009),(2.641,.160,.139,.015),
+ (2.682,.127,.115,.019),(2.701,.090,.085,.020)]
+dense=[]
+for a,b in zip(profiles,profiles[1:]):
+    for i in range(4):
+        t=i/4;dense.append(tuple(v+(w-v)*t for v,w in zip(a,b)))
+lathe("Cabeza",dense+[profiles[-1]],"skin","head",48)
 for q in (-1,1):
     ell("Oreja",(.192*q,-.012,2.446),(.048,.053,.078),"skin","head",14)
     ell("Interior de oreja",(.207*q,-.058,2.447),(.023,.015,.044),"ear","head")
-    ell("Mejilla",(.112*q,-.132,2.404),(.072,.047,.053),"cheek","head",16,10)
-    ell("Patilla",(.165*q,-.044,2.413),(.028,.069,.074),"beard","head")
-    ell("Cuenca",(.083*q,-.176,2.503),(.068,.028,.038),"crease","head",16)
-    ell("Ojo",(.083*q,-.184,2.507),(.050,.023,.026),"white","blink",16)
-    ell("Iris",(.076*q,-.204,2.506),(.018,.010,.021),"iris","blink",12)
-    ell("Pupila",(.076*q,-.213,2.506),(.009,.004,.013),"pupil","blink")
-    ell("Reflejo",(.076*q-.005,-.218,2.514),(.005,.003,.005),"glint","blink",8,5)
-    ell("Ceja",(.085*q,-.178,2.560),(.060,.026,.017),"brow","head",14,8,rot=(0,q*.13,0))
+    ell("Patilla",(.174*q,-.028,2.491),(.019,.059,.102),"beard","head")
+    ell("Cuenca",(.081*q,-.167,2.500),(.056,.020,.022),"crease","head",20)
+    ell("Ojo",(.082*q,-.186,2.503),(.035,.011,.012),"white","blink",20)
+    ell("Iris",(.076*q,-.196,2.503),(.016,.008,.014),"iris","blink",12)
+    ell("Pupila",(.076*q,-.202,2.503),(.009,.004,.010),"pupil","blink")
+    ell("Reflejo",(.076*q-.004,-.207,2.510),(.0025,.002,.0025),"glint","blink",8,5)
+    seam("Ceja interior",(.028*q,-.187,2.536),(.079*q,-.18,2.546),.0085,"brow","head")
+    seam("Ceja exterior",(.077*q,-.182,2.546),(.13*q,-.155,2.541),.0075,"brow","head")
     ell("Ala nasal",(.030*q,-.201,2.419),(.027,.038,.024),"nose","head")
-    ell("Bigote",(.036*q,-.198,2.377),(.052,.030,.018),"beard","head",14,8,rot=(0,q*.14,0))
-    ell("Barba lateral",(.102*q,-.119,2.321),(.061,.054,.062),"beard","head",14)
-    ell("Canas",(.091*q,-.167,2.305),(.033,.014,.045),"beardL","head",12)
+    ell("Bigote",(.042*q,-.193,2.367),(.052,.018,.013),"beard","head",16,10,rot=(0,q*.22,0))
 ell("Tabique", (0,-.178,2.459),(.036,.05,.069),"skin","head",16,10,rot=(-.24,0,0))
-ell("Punta de nariz",(0,-.224,2.433),(.045,.044,.032),"nose","head",16,10)
-ell("Mandíbula", (0,-.113,2.281),(.112,.064,.053),"beard","jaw",18)
-ell("Barba de mentón",(0,-.163,2.283),(.079,.024,.033),"beardL","jaw",16)
-ell("Labio inferior",(0,-.193,2.318),(.057,.017,.011),"lips","jaw",14)
-ell("Boca", (0,-.208,2.342),(.069,.019,.021),"mouth","mouth",20,10)
-ell("Dientes superiores", (0,-.222,2.353),(.048,.007,.007),"teeth","mouth",16,6)
+ell("Punta de nariz",(0,-.224,2.433),(.039,.034,.028),"nose","head",22,14)
+ell("Mandíbula", (0,-.113,2.281),(.107,.061,.062),"beard","jaw",28)
+ell("Barba de mentón",(0,-.158,2.269),(.083,.03,.039),"beardL","jaw",24,12)
+ell("Labio inferior",(0,-.197,2.333),(.057,.014,.006),"lips","jaw",14)
+ell("Boca", (0,-.208,2.342),(.076,.017,.020),"mouth","mouth",26,12)
+ell("Dientes superiores", (0,-.222,2.353),(.037,.006,.003),"teeth","mouth",16,6)
 ell("Lengua", (0,-.224,2.331),(.026,.008,.006),"tongue","mouth",12,6)
 # Signature field cap, shaped visor and stitched leaf patch.
 ell("Pelo", (0,.039,2.594),(.201,.159,.124),"hair","head",20)
 lathe("Copa de gorra",[(2.602,.204,.174,.008),(2.628,.211,.178,.013),(2.705,.204,.175,.025),(2.776,.171,.149,.035),(2.806,.09,.086,.035)],"cap","head",24)
 ell("Visera", (0,-.187,2.606),(.214,.157,.031),"capBand","head",24,10,rot=(.12,0,0))
-ell("Parche de la gorra",(0,-.143,2.708),(.066,.018,.037),"capBadge","head",16)
-ell("Emblema vegetal",(0,-.161,2.709),(.033,.008,.015),"leaf","head",12,8,rot=(0,.45,0))
-seam("Nervadura del emblema",(-.022,-.169,2.696),(.019,-.169,2.720),.004,"capBadge","head")
+for q in (-1,1):
+    seam("Costura curva de la gorra",(.091*q,-.143,2.64),(.064*q,-.112,2.747),.006,"capBand","head")
+    seam("Costura superior de la gorra",(.064*q,-.112,2.747),(.035*q,-.052,2.793),.005,"capBand","head")
 ell("Botón de gorra",(0,.035,2.808),(.024,.023,.012),"capBand","head")
+
+# Physical height -> [left, center, right] photo landmarks in the 2× reference crop.
+face_rows=[
+ (2.216,(187,594,290,628,347,593)), (2.27,(145,528,277,590,403,521)),
+ (2.318,(131,475,273,546,431,468)), (2.345,(122,451,268,500,442,430)),
+ (2.371,(114,425,259,457,448,399)), (2.413,(106,394,249,420,452,363)),
+ (2.454,(100,372,247,373,453,330)), (2.502,(101,354,241,337,449,305)),
+ (2.545,(102,320,241,301,441,273)), (2.586,(112,279,246,261,439,249)),
+ (2.635,(129,230,261,212,446,218)), (2.696,(150,186,269,182,442,195))
+]
+def sample_face(pos,n,default):
+    if not reference or pos.y>-.032 or pos.z<2.216 or pos.z>2.696:return default
+    j=next((i for i in range(len(face_rows)-1) if pos.z<=face_rows[i+1][0]),len(face_rows)-2)
+    lo,a=face_rows[j];hi,b=face_rows[j+1];t=(pos.z-lo)/(hi-lo)
+    row=[u+(v-u)*t for u,v in zip(a,b)]
+    x=pos.x
+    # The sculpt stays symmetrical; the reference corrects the original head tilt.
+    weight=min(1,abs(x)/max(.06,.181-(.07*max(0,(2.34-pos.z)/.13))))
+    cx,cy=row[2],row[3]
+    k=0 if x<0 else 4
+    rx=cx+(row[k]-cx)*weight;ry=cy+(row[k+1]-cy)*weight
+    # Remove the photographed open mouth and eye whites beneath the animated features.
+    if 2.319<pos.z<2.36 and abs(x)<.076:ry+=36*(1-abs(x)/.076)
+    if 2.484<pos.z<2.519 and .045<abs(x)<.113:ry+=23
+    rw,rh,pix=reference
+    px=max(0,min(rw-1,round(1500+rx*.5)));py=max(0,min(rh-1,round(5+ry*.5)))
+    i=((rh-1-py)*rw+px)*4
+    photo=list(pix[i:i+3])
+    # Image pixels here are encoded sRGB; Blender material colors are linearized below.
+    # Curved sides blend smoothly back to pigment instead of showing the photograph's background.
+    blend=max(0,min(1,(-n.y+.13)/.63))*max(0,min(1,(-pos.y-.032)/.063))*.86
+    return [max(0,min(1,u*(1-blend)+v*blend)) for u,v in zip(default,photo)]
+
+def color_hex(rgb):return "".join(f"{max(0,min(255,round(c*63)*4)):02x}" for c in rgb)
+skin_parts={"Cabeza","Mandíbula","Barba de mentón"}
+palette=list(hexes.values());color_lookup={h:i for i,h in enumerate(palette)}
+def sample_index(pos,n,mat,project):
+    if not project:return color_lookup[hexes[mat]]
+    h=hexes[mat];base=[int(h[i:i+2],16)/255 for i in (0,2,4)]
+    chosen=color_hex(sample_face(pos,n,base))
+    if chosen not in color_lookup:
+        color_lookup[chosen]=len(palette);palette.append(chosen)
+    return color_lookup[chosen]
+
+# Bake point colors to the Blender sculpt too; web rendering reads the same projection.
+bpy.context.view_layer.update()
+for o,part,mat in parts:
+    if o.name not in skin_parts:continue
+    att=o.data.color_attributes.new(name="Rostro de Terapéutica Vegetal",type="FLOAT_COLOR",domain="POINT")
+    o.data.color_attributes.active_color=att
+    world=o.matrix_world;normalmat=world.to_3x3().inverted().transposed()
+    default=[int(hexes[mat][k:k+2],16)/255 for k in (0,2,4)]
+    for v,color in zip(o.data.vertices,att.data):
+        color.color=(*[lin(c) for c in sample_face(world@v.co,(normalmat@v.normal).normalized(),default)],1)
+    shaded=mats[mat].copy()
+    shaded.use_nodes=True;tree=shaded.node_tree
+    attr=tree.nodes.new("ShaderNodeVertexColor");attr.layer_name=att.name
+    tree.links.new(attr.outputs["Color"],tree.nodes.get("Principled BSDF").inputs["Base Color"])
+    tree.nodes.get("Principled BSDF").inputs["Roughness"].default_value=.68
+    o.data.materials[0]=shaded
 
 bpy.context.view_layer.update()
 dg=bpy.context.evaluated_depsgraph_get()
-out_parts={}; palette=list(hexes.values()); colors=list(hexes)
+out_parts={}
 for o,node,mat in parts:
     # Evaluate Blender's bevels and orientation. Coordinates remain local to each joint.
     obj=o.evaluated_get(dg);mesh=obj.to_mesh();mesh.calc_loop_triangles()
@@ -178,10 +260,11 @@ for o,node,mat in parts:
     for tri in mesh.loop_triangles:
         ids=[]
         for loop in tri.loops:
-            pos=world@mesh.vertices[mesh.loops[loop].vertex_index].co-center
+            absolute=world@mesh.vertices[mesh.loops[loop].vertex_index].co
+            pos=absolute-center
             try:n=(normalmat@mesh.corner_normals[loop].vector).normalized()
             except AttributeError:n=(normalmat@(mesh.vertices[mesh.loops[loop].vertex_index].normal if mesh.polygons[tri.polygon_index].use_smooth else tri.normal)).normalized()
-            key=(*[round(float(k)*4096) for k in (pos.x,pos.z,-pos.y)],*[round(float(k)*127) for k in (n.x,n.z,-n.y)],colors.index(mat))
+            key=(*[round(float(k)*4096) for k in (pos.x,pos.z,-pos.y)],*[round(float(k)*127) for k in (n.x,n.z,-n.y)],sample_index(absolute,n,mat,o.name in skin_parts))
             if key not in lookup:
                 lookup[key]=len(verts)//7;verts.extend(key)
             ids.append(lookup[key])
@@ -204,10 +287,11 @@ area("Relleno",120,(3,-3,3),(.73,.85,1),3)
 area("Contraluz",240,(.5,2,4),(1,.9,.73),2)
 d=bpy.data.cameras.new("Cámara Tago");cam=bpy.data.objects.new("Cámara Tago",d);bpy.context.collection.objects.link(cam)
 cam.location=(.67,-8,1.81);point(cam,(0,0,1.43));d.type="ORTHO";d.ortho_scale=3.12
-sc=bpy.context.scene;sc.camera=cam;sc.render.engine="BLENDER_WORKBENCH"
+sc_world=bpy.data.worlds.new("Luz de ambiente");sc_world.use_nodes=True;sc_world.node_tree.nodes["Background"].inputs[0].default_value=(.77,.85,1,1);sc_world.node_tree.nodes["Background"].inputs[1].default_value=.34
+sc=bpy.context.scene;sc.world=sc_world;sc.camera=cam;sc.render.engine="CYCLES";sc.cycles.samples=44;sc.cycles.use_denoising=False
 sc.display.shading.light="STUDIO";sc.display.shading.studiolight_rotate_z=.16;sc.display.shading.color_type="MATERIAL"
 sc.display.shading.show_shadows=True;sc.display.shading.show_cavity=True;sc.display.shading.cavity_type="BOTH"
-sc.render.film_transparent=True;sc.render.resolution_x=290;sc.render.resolution_y=540;sc.render.resolution_percentage=100
+sc.render.film_transparent=True;sc.render.resolution_x=315;sc.render.resolution_y=560;sc.render.resolution_percentage=100
 sc.render.image_settings.file_format="PNG";sc.render.image_settings.color_mode="RGBA";sc.render.filepath=str(out/"tago-blender.png")
 sc.render.fps=30;sc.frame_end=120
 for frame,k in [(1,0),(30,1),(40,.8),(48,1),(60,0),(120,0)]:

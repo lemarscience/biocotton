@@ -123,7 +123,7 @@
             <button type="button" data-tago-guide="speak">Leer en voz alta</button>
             <button type="button" data-tago-guide="stop" disabled>Detener voz</button>
           </div>
-          <label><input type="checkbox" data-tago-guide="auto-voice"> Leer automáticamente al cambiar de paso o aviso</label>
+          <label><input type="checkbox" data-tago-guide="auto-voice"> Hablar automáticamente, incluso con la guía cerrada</label>
           <span class="tago-guide-voice-status" data-tago-guide="voice-status" role="status"></span>
         </div>
         <details class="tago-guide-lesson" open><summary id="tago-guide-lesson-title"></summary><dl><dt>Qué es y para qué sirve</dt><dd data-tago-guide="lesson-what"></dd><dt>Por qué importa</dt><dd data-tago-guide="lesson-why"></dd><dt>Qué hacer ahora</dt><dd data-tago-guide="lesson-next"></dd></dl></details>
@@ -160,8 +160,10 @@
   let soundWanted=true,soundPending=false;
   try{soundWanted=localStorage.getItem(muteKey)!=="si";}catch{}
   const voiceKey="tagolab-tago-voz-automatica";
-  let autoVoice=false, voiceState="idle", autoTimer=0, dialogueKey="", lastSpokenKey="", canAutoSpeak=false;
-  try{autoVoice=localStorage.getItem(voiceKey)==="si";}catch{}
+  let autoVoice=true, voiceState="idle", autoTimer=0, dialogueKey="", lastSpokenKey="", canAutoSpeak=false;
+  try{autoVoice=localStorage.getItem(voiceKey)!=="no";}catch{}
+  let lastAutoAt=-Infinity, welcomed=false, manualSpeech=false, readySince=0, nudged=false;
+  const signing=new Intl.NumberFormat("es-AR",{maximumSignificantDigits:3});
   const voice=typeof createTagoVoice==="function"?createTagoVoice(state=>{
     voiceState=state;
     box.dataset.speaking=String(state==="speaking");
@@ -182,8 +184,65 @@
   function speakDialogue(state,full){
     if(!state||!soundWanted||!voice?.supported||document.hidden)return;
     const lesson=steps[state.step-1];
-    lastSpokenKey=dialogueKey;
+    lastSpokenKey=dialogueKey;manualSpeech=full;
     voice.play([state.label,state.text,...(full?[lastFocus,lesson[2],lesson[3],nextStep[state.step-1]]:[])].filter(Boolean).join(" "));
+  }
+  function canTalk(){
+    return autoVoice&&canAutoSpeak&&soundWanted&&voice?.supported&&!box.hidden&&!document.hidden&&
+      (document.querySelector(".tagolab-intro")?.hidden!==false);
+  }
+  function sayShort(words){
+    if(!canTalk()||!words)return;
+    manualSpeech=false;lastAutoAt=Date.now();
+    voiceLine(words.length>145?words.slice(0,142).replace(/\s+\S*$/,"")+"…":words, true);
+    voice.play(words);
+  }
+  function readResult(){
+    if(typeof lastResultRecords==="undefined")return "";
+    const rows=lastResultRecords;
+    const estimates=rows.filter(r=>r[0]==="consolidado"&&r[6]?.trim()&&Number.isFinite(Number(r[6])));
+    const sup=rows.filter(r=>r[0]==="supuesto"&&r[5]?.trim()&&r[6]?.trim());
+    const fail=sup.some(r=>Number(r[5])<Number(r[6]));
+    const diag=fail?" Hay un supuesto para revisar: mirá los residuos antes de sacar conclusiones.":"";
+    // Single-response reports may omit the consolidated table. Use the actual model rows, never the smallest p.
+    if(!estimates.length){
+      const finite=rows.filter(r=>["anova","mixto","prueba"].includes(r[0])&&r.at(-2)?.trim()&&Number.isFinite(Number(r.at(-2))));
+      const treatment=$("treatment").selectedOptions[0]?.textContent.trim()||"";
+      const cleaned=x=>String(x||"").toLowerCase().replace(/^.* · /,"").trim();
+      for(const group of new Set(finite.map(r=>r[1]))){
+        const groupRows=finite.filter(r=>r[1]===group);
+        const treatmentRows=treatment?groupRows.filter(r=>cleaned(r[2])===cleaned(treatment)):[];
+        const chosen=treatmentRows.length===1?treatmentRows[0]:groupRows.length===1?groupRows[0]:null;
+        if(chosen){
+          const transform=$("transform").value;
+          estimates.push(["consolidado",group,group.split(" · ")[0],"",transform||"Escala original",cleaned(chosen[2]),chosen.at(-2)]);
+        }
+      }
+    }
+    if(!estimates.length)return "El análisis terminó. Revisá el cuadro de pruebas y elegí el efecto o la comparación que responde a tu pregunta."+diag;
+    if(estimates.length>1)return `Buen trabajo. Hay ${estimates.length} resultados principales para comparar por variable o estrato. Miralos por separado en el resumen.`+diag;
+    const [,level,variable,,scale,effect,value]=estimates[0];
+    const p=Number(value), alpha=Number($("alpha").value);
+    const matched=rows.filter(r=>r[1]===level&&["anova","mixto","prueba"].includes(r[0]));
+    const interaction=matched.some(r=>/×|:/.test(r[2])&&r.at(-2)?.trim()&&Number(r.at(-2))<Number(r.at(-1)));
+    const label=effect?.trim()||"efecto principal";
+    const pText=p===0?"p prácticamente cero":p<.001?"p menor a 0,001":"p igual a "+signing.format(p);
+    const reading=interaction?" Hay interacción significativa. Compará los tratamientos dentro de cada nivel antes de interpretar el promedio general.":
+      p<alpha?" Hay evidencia de un efecto al nivel elegido. Mirá cuánto cambió y con qué incertidumbre.":
+      " No hay evidencia suficiente al nivel elegido; eso no demuestra que los grupos sean iguales.";
+    return `Buen trabajo. Para ${variable}, el resultado de ${label} fue ${pText}.`+reading+diag+
+      (scale&&scale!=="Escala original"?" La prueba se hizo en la escala transformada.":"");
+  }
+  function automaticLine(s,state){
+    if(s.analysis==="ok"&&state.step===5&&s.plot==="ok")return "Buen gráfico. Seguí así. Revisá qué representan las barras de error antes de descargarlo.";
+    if(s.analysis==="ok"&&state.step===4&&!s.analysisError)return readResult()||"Buen trabajo. Revisá el resumen y los gráficos de residuos.";
+    if(s.loadedJustNow)return "Bien, la tabla ya está cargada. Ahora elegí qué mediste y cuál fue la unidad del ensayo.";
+    if(state.label==="Listo para ejecutar")return "Está todo listo. Dale, ejecutá el análisis y después miramos los resultados.";
+    if(state.tone==="attention"){
+      if(state.label==="Primero, cargá tu tabla")return "Para empezar, cargá un archivo o probá con los datos de ejemplo.";
+      return state.label+". "+state.text;
+    }
+    return state.tone==="teach"&&reveal?state.label+". "+state.text:"";
   }
   const fmtNoteTime=new Intl.DateTimeFormat("es-AR",{hour:"2-digit",minute:"2-digit"});
   const configFields=new Set(["response","treatment","block","factor","method","plot-id","unit-mode","unit-column","unit-aggregate","stratum","transform","alpha","fixed-effects"]);
@@ -216,6 +275,14 @@
     if(!event.isTrusted||event.target?.closest?.('[data-tago-guide="sound"],[data-tago-guide="sound-quick"]'))return;
     if(event.type==="keydown"&&["Escape","Tab","Shift","Alt","Control","Meta"].includes(event.key))return;
     void unlockSound();
+    canAutoSpeak=true;
+    if(!welcomed&&canTalk()&&!event.target?.closest?.("[data-tago-guide]")){
+      welcomed=true;
+      const greeting=!currentTable?"Hola, soy Tago. Para empezar, cargá una tabla o probá con los datos de ejemplo.":"Hola, soy Tago. Seguimos con el ensayo cuando quieras.";
+      lastSpokenKey=dialogueKey;
+      clearTimeout(autoTimer);
+      sayShort(greeting);
+    }
   }
   function addNote(message,opts={}){
     const now=Date.now();
@@ -285,10 +352,10 @@
 
   const idle=[
     {move:"shift",ms:2200,line:"Cuando quieras, seguimos."},
-    {move:"stretch",ms:2850,line:"Tomate tu tiempo para revisar los datos."},
+    {move:"stretch",ms:2850,line:"Me estiro un poco mientras revisás."},
     {move:"wave",ms:2250,line:"Estoy acá si necesitás una mano."},
     {move:"rest",ms:2700,line:"Hago una pausa mientras revisás."},
-    {move:"cap",ms:2250,line:"Listo, seguimos cuando quieras."},
+    {move:"impatient",ms:2400,line:"Dale, seguimos cuando estés listo."},
     {move:"point",ms:2300,line:"Podés volver al paso anterior si querés."}
   ];
   function idleLoop(){
@@ -298,24 +365,28 @@
         pose(entry.move,entry.ms);
         if(!voice?.active && idleCursor%3===2)voiceLine(entry.line,true);
       }
+      if(!nudged&&readySince&&Date.now()-readySince>47000&&canTalk()&&!voice?.active&&!taskBusy&&!tagoPlotRunning){
+        nudged=true;pose("impatient",2200);
+        sayShort("Dale, cuando estés listo, tocá Ejecutar en erre. Después te cuento qué encontró el modelo.");
+      }
       idleLoop();
     },8500+(idleCursor%4)*1100);
   }
   function react(s,state){
     if(state.tone!==lastMood){
       lastMood=state.tone;
-      if(state.tone==="attention")pose("rest",2100);
+      if(state.tone==="attention")pose("notice",2100);
       if(state.tone==="teach")pose("point",2000);
       if(state.tone==="wait")pose("think",2100);
     }
     if(s.plot==="ok"&&s.graphVersion&&s.graphVersion!==lastCelebratedGraph){
       lastCelebratedGraph=s.graphVersion;
       addNote("Gráfico generado y listo para revisar.",{celebrate:true});
-      pose("celebrate",2600);voiceLine("¡Buen gráfico! Ya lo podés revisar y descargar.");
+      pose("celebrate",2600);if(!canTalk())voiceLine("¡Buen gráfico! Ya lo podés revisar y descargar.");
     }else if(s.analysis==="ok"&&!s.analysisError&&s.analysisVersion&&s.analysisVersion!==lastCelebratedRun){
       lastCelebratedRun=s.analysisVersion;
       addNote("Análisis completado en R.",{celebrate:true});
-      pose("celebrate",2350);voiceLine("¡Bien! Salió el análisis. Ahora miremos los resultados.");
+      pose("nod",2350);if(!canTalk())voiceLine("Análisis terminado. Ya podés revisar el resumen.");
     }
   }
 
@@ -338,7 +409,7 @@
       photo.onerror=()=>{box.dataset.art="symbol";};
       photo.src="../proteccion-vegetal/imagenes/terapeutica.png";
     };
-    render.src="tagolab-tago-3d-respaldo.webp?v=1";
+    render.src="tagolab-tago-3d-respaldo.webp?v=2";
   }
   setArt();
   try{if(localStorage.getItem("tagolab-tago-guide-side")==="left")box.dataset.side="left";}catch{}
@@ -436,25 +507,37 @@
     box.hidden=!!fs&&!fs.contains(box);
     if(box.hidden){if(voice?.active)cancelSpeech();return;}
     const s=readPanel(), live=assess(s);
+    if(live.label==="Listo para ejecutar"){if(!readySince)readySince=Date.now();}
+    else readySince=0;
     if(!s.busy)activeStep=live.step;
     let state=live;
     if(chosen!==null&&chosen!==live.step){
       const msg=live.tone==="attention"||live.tone==="wait"?live.text:"Estás repasando este paso. Volvé al progreso para seguir tu sesión actual.";
       state=mk(chosen,"teach","Estás repasando la guía",msg,["data","setup","advanced","run","plot"][chosen-1]);
     }
-    const newKey=JSON.stringify([state.step,state.tone,state.label,state.text]);
+    const narration=reveal?state:live;
+    const newKey=JSON.stringify([narration.step,narration.tone,narration.label,narration.text]);
+    if(s.analysis==="ok"&&state.step===4&&!s.analysisError&&state.tone==="success"){
+      state={...state,text:readResult()||state.text};
+    }
     if(newKey!==dialogueKey){
       const prior=rendered;
       dialogueKey=newKey;
-      cancelSpeech();
+      clearTimeout(autoTimer);
+      if(manualSpeech&&voice?.active)cancelSpeech();
       if(reveal&&prior&&!document.hidden){
         if(state.tone==="attention"&&prior.label!==state.label)audio?.play("attention");
         else if(prior.step!==state.step&&state.tone!=="success")audio?.play("pop");
       }
-      if(reveal&&autoVoice&&canAutoSpeak&&state.tone!=="wait"&&lastSpokenKey!==newKey){
-        autoTimer=setTimeout(()=>{
-          if(reveal&&autoVoice&&dialogueKey===newKey&&!voice?.active)speakDialogue(state,false);
-        },550);
+      if(canTalk()&&narration.tone!=="wait"&&lastSpokenKey!==newKey){
+        const line=automaticLine(s,narration);
+        // A completion should be heard; intermediate prompts wait instead of talking over a greeting.
+        const wait=narration.tone==="success"&&narration.step>=4?620:Math.max(650,4200-(Date.now()-lastAutoAt));
+        if(line)autoTimer=setTimeout(()=>{
+          if(!canTalk()||dialogueKey!==newKey||lastSpokenKey===newKey)return;
+          if(voice?.active&&narration.tone!=="success")return;
+          lastSpokenKey=newKey;sayShort(line);
+        },wait);
       }
     }
     rendered=state;box.dataset.tone=state.tone;
@@ -481,7 +564,6 @@
     reveal=open;panel.hidden=!open;box.dataset.open=String(open);el("launch").setAttribute("aria-expanded",String(open));
     el("actor-aside").hidden=el("mini-speech").hidden=true;
     if(open){panel.scrollTop=0;pose("wave",1900);audio?.play("pop");}
-    else cancelSpeech();
     if(!open&&focus)el("launch").focus();
     schedule();
   }
@@ -500,7 +582,10 @@
       soundWanted=!soundWanted;
       try{localStorage.setItem(muteKey,soundWanted?"no":"si");}catch{}
       if(!soundWanted){cancelSpeech();syncSound();await audio?.setEnabled(false);}
-      else{await unlockSound();if(reveal&&audio?.enabled)voiceLine("Sonidos de Tago activados.",true);}
+      else{
+        if(!welcomed&&canTalk()){welcomed=true;lastSpokenKey=dialogueKey;sayShort("Hola, soy Tago. Cuando quieras, seguimos.");}
+        await unlockSound();
+      }
       return;
     }
     if(kind==="motion"){
@@ -530,7 +615,7 @@
     if(event.isTrusted)canAutoSpeak=true;
     try{localStorage.setItem(voiceKey,autoVoice?"si":"no");}catch{}
     cancelSpeech();
-    if(autoVoice)speakDialogue(rendered,false);
+    if(autoVoice&&rendered)sayShort("La lectura automática está activa, incluso con la guía cerrada.");
   });
   document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelSpeech();});
   window.addEventListener("pagehide",cancelSpeech);
@@ -544,7 +629,7 @@
     const target=event.target.closest("[id]");
     const key=target?.id?.startsWith("lab-")?target.id.slice(4):"";
     const nextFocus=focusHelp[key]||"";
-    if(nextFocus&&nextFocus!==lastFocus&&voice?.active)cancelSpeech();
+    if(nextFocus&&nextFocus!==lastFocus&&voice?.active&&manualSpeech)cancelSpeech();
     lastFocus=nextFocus;
     schedule();
   });
