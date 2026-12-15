@@ -8,7 +8,17 @@ let enginePromise;
 let currentTable = false;
 let taskBusy = false;
 let tableColumns = [], tableClasses = [], tableNumeric = [];
-let tableRows = 0, sheetPage = 0;
+let tableRows = 0, sheetPage = 0, tableRevision = 0;
+function guidedTagoSignature() {
+  const method=get("method").value, special=["split","repeated"].includes(method);
+  const unit=get("unit-mode").value;
+  const relevant=[...choices,"method","alpha","transform","svg-plots",
+    ...(method==="factorial"||special?["factor"]:[]),
+    ...(special?["plot-id","unit-aggregate"]:["unit-mode",...(["row","column"].includes(unit)?["unit-column","unit-aggregate"]:[])]),
+    ...(method==="repeated"?["fixed-effects"]:[])];
+  return JSON.stringify([tableRevision,relevant.map(id=>get(id).type==="checkbox"?get(id).checked:get(id).value),
+    [...get("batch").querySelectorAll("input:checked")].map(input=>input.value)]);
+}
 const sheetSize = 20, sheetEdits = new Map();
 let imagePaths = [];
 let previews = [];
@@ -142,6 +152,7 @@ async function importTable(engine, expression, structure) {
   preflightStatus.hidden = true;
   if (structure) restoreSheetAnalysis(structure.state);
   currentTable = true;
+  ++tableRevision;
   if(!structure && typeof invalidateTagoPlot === "function") invalidateTagoPlot();
   get("data-status").textContent = metadata[0] + " filas · " + count + " columnas";
   get("sheet-preview").hidden = false;
@@ -246,6 +257,7 @@ get("sheet-apply").onclick = () => task("Validando cambios de la tabla…", asyn
   });
   const editCode = 'datos <- local({ copia <- datos;\n' + values.join('\n') + '\ncopia })';
   await engine.evalRVoid(editCode);
+  ++tableRevision;
   traceTago("Edición de celdas aplicada",editCode);
   sheetEdits.clear();
   await renderSheet(engine);
@@ -702,7 +714,7 @@ function analysisScript(response, batch, preview = false) {
   clave <- paste0(nchar(bloque_id), ":", bloque_id, id)
   tabla$clave_unidad <- clave
   n_unidades <- length(unique(clave))
-  if (any(faltantes)) {
+  {
     verificable <- !is.na(bloque_auditoria) & !is.na(origen) & nzchar(origen)
     ${unitMode === "row" ? `verificable <- verificable & grepl(patron,origen_posicion)
     ${block ? `prefijo_auditoria <- sub(patron,"\\\\1",origen_posicion)
@@ -737,15 +749,16 @@ function analysisScript(response, batch, preview = false) {
   }
   `}
   ` : ""}
-  ${unitColumn ? "" : 'if(any(faltantes)) nota_faltantes <- paste0(nota_faltantes," Unidades excluidas (un registro por unidad): ",sum(faltantes),".")'}
-  ${countOnly ? (unitColumn ? "c(n_registros_validos, n_unidades, length(miembros), as.integer(any(lengths(miembros)>1L)))" : "c(n_registros_validos, n_registros_validos, n_registros_validos, 0L)") : ""}
+  ${unitColumn ? "" : 'n_unidades <- nrow(tabla); excluidas_completas <- sum(faltantes); no_identificables <- 0L; nota_faltantes <- paste0(nota_faltantes," Unidades excluidas (un registro por unidad): ",excluidas_completas,".")'}
+  ${!countOnly ? 'nota_faltantes <- paste0(nota_faltantes," Datos preparados: ",nrow(tabla)," observaciones en ",n_unidades," unidades experimentales.")' : ""}
+  ${countOnly ? (unitColumn ? "c(n_registros_validos, n_unidades, length(miembros), as.integer(any(lengths(miembros)>1L)), excluidas_completas, no_identificables)" : "c(n_registros_validos, n_unidades, n_registros_validos, 0L, excluidas_completas, no_identificables)") : ""}
 `;
   if (countOnly) return `local({${preparation}})`;
   if (preflight) return `local({${preparation}
   ${replicateValidationR}
   bloques <- split(tabla, tabla$condicion, drop=TRUE)
   avisos <- unlist(Map(function(g,n) c(paste0(n,":"),revisar_replicas(g,${factor ? "TRUE" : "FALSE"})),bloques,names(bloques)),use.names=FALSE)
-  c(nota_faltantes,avisos)
+  c(nota_faltantes,"No se descartan grupos por pocas réplicas: si el diseño no admite el ajuste, se informa y no se calcula.",avisos)
   })`;
   const fixed = ({interaction:"tratamiento * factorB",additive:"tratamiento + factorB",time:"factorB",treatment:"tratamiento"})[get("fixed-effects").value] || "tratamiento * factorB";
   const alpha = Number(get("alpha").value);
@@ -909,7 +922,7 @@ function analysisScript(response, batch, preview = false) {
       contextos_grafico[[id_grafico]]$unidad_grafico <- grupo$clave_unidad
       attr(contextos_grafico[[id_grafico]],"calendario_grafico") <- levels(tabla$factorB)
       assign(".tagolab_contextos",contextos_grafico,envir=.GlobalEnv)
-      emitir("contexto",nivel,id_grafico,${factor ? "TRUE" : "FALSE"},names(datos)[${treatment}],
+      contexto_pendiente <<- c(id_grafico,${factor ? "TRUE" : "FALSE"},names(datos)[${treatment}],
         ${factor ? `names(datos)[${factor}]` : '""'},variable,nrow(grupo),${aggregateUnits ? "TRUE" : "FALSE"},"${method}")
     }
     agrupacion <- ${factor ? 'interaction(grupo$tratamiento, grupo$factorB, sep=" × ", drop=TRUE)' : 'grupo$tratamiento'}
@@ -1201,11 +1214,18 @@ function analysisScript(response, batch, preview = false) {
   for (condicion_actual in levels(droplevels(tabla$condicion))) {
     nivel <- paste(variable, "·", condicion_actual)
     cat("\\n", nivel, "\\n", sep = "")
-    tryCatch(ajuste(tabla[tabla$condicion == condicion_actual, , drop = FALSE]),
-      error = function(error) {
-        cat("Análisis no disponible:", conditionMessage(error), "\\n")
-        emitir("aviso",nivel,conditionMessage(error))
-      })
+    contexto_pendiente <- NULL
+    preparado <- tabla[tabla$condicion == condicion_actual, , drop = FALSE]
+    tryCatch({
+      ajuste(preparado)
+      if(length(contexto_pendiente))
+        do.call(emitir,as.list(c("contexto",nivel,contexto_pendiente)))
+    }, error = function(error) {
+      nota_sin_ajuste <- sprintf("Sin ajuste válido: %d observaciones preparadas en %d unidades. No se descartaron grupos por falta de réplicas.",nrow(preparado),length(unique(preparado$clave_unidad)))
+      cat("Análisis no disponible:", conditionMessage(error), "\\n",nota_sin_ajuste,"\\n")
+      emitir("aviso",nivel,conditionMessage(error))
+      emitir("aviso",nivel,nota_sin_ajuste)
+    })
   }
 })`;
 }
@@ -1255,8 +1275,12 @@ function renderAnalysisReview() {
   summary.textContent=first+" "+rest.join(" · ")+".";
   setWarning(warnings.join(" "));
 }
-get("form").addEventListener("change",renderAnalysisReview);
-get("alpha").addEventListener("input",renderAnalysisReview);
+function refreshGuidedReview() {
+  renderAnalysisReview();
+  if(typeof syncTagoPlotControls==="function")syncTagoPlotControls();
+}
+get("form").addEventListener("change",refreshGuidedReview);
+get("alpha").addEventListener("input",refreshGuidedReview);
 get("alpha").addEventListener("invalid",()=>{get("alpha").closest("details").open=true;});
 renderAnalysisReview();
 
@@ -1264,6 +1288,7 @@ let unitPreviewTimer, unitPreviewVersion = 0;
 const unitCountFormat = new Intl.NumberFormat("es-AR");
 function scheduleUnitPreview() {
   renderAnalysisReview();
+  if (typeof syncTagoPlotControls === "function") syncTagoPlotControls();
   clearTimeout(unitPreviewTimer);
   const version = ++unitPreviewVersion;
   const output = get("unit-preview");
@@ -1298,14 +1323,15 @@ function scheduleUnitPreview() {
       let counts;
       try { counts = await value.toArray(); } finally { await engine.destroy(value); }
       if (version !== unitPreviewVersion) return;
-      const [records, units, observations, hasSubsamples] = counts;
+      const [records, units, observations, hasSubsamples, excludedUnits, unknownUnit] = counts;
       const count = n => unitCountFormat.format(n);
       const unitLabel = method === "split" ? (units === 1 ? "parcela principal" : "parcelas principales")
         : (units === 1 ? "unidad experimental" : "unidades experimentales");
       const title = document.createElement("strong");
       title.textContent = count(units) + " " + unitLabel + " · " + count(records) + (records === 1 ? " registro válido" : " registros válidos");
       const notes = [];
-      if (tableRows > records) notes.push(count(tableRows - records) + " sin datos completos para esta configuración");
+      if (tableRows > records) notes.push(count(tableRows - records) + " registros incompletos excluidos; " + count(excludedUnits) + " unidades identificables excluidas por completo");
+      if (unknownUnit) notes.push(count(unknownUnit) + " registros excluidos sin unidad verificable");
       if (special) notes.push(count(observations) + (method === "repeated" ? " combinaciones unidad × momento" : " combinaciones parcela × factor B"));
       if (hasSubsamples && !get("unit-aggregate").checked) notes.push("Hay submuestras: activá el promedio si corresponde");
       output.replaceChildren(title, ...(notes.length ? [document.createElement("br"), notes.join(" · ")] : []));
@@ -1587,7 +1613,7 @@ function renderSummary(records) {
   }
 }
 
-async function evaluate(engine, script, installPosthoc = false, installPlots = false) {
+async function evaluate(engine, script, installPosthoc = false, installPlots = false, signature = null) {
   if (installPosthoc && !(await engine.evalRBoolean('requireNamespace("agricolae", quietly = TRUE)'))) {
     get("status").textContent = "Preparando las pruebas de comparación de medias…";
     await engine.installPackages(["agricolae"]);
@@ -1641,7 +1667,7 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
     const statisticalRecords=records.filter(row=>row[0]!=="contexto");
     renderSummary(statisticalRecords);
     setResultDownloads(statisticalRecords);
-    if(installPlots || records.some(row=>row[0]==="contexto")) acceptTagoPlotResults(records);
+    if(signature!==null) acceptTagoPlotResults(records,signature);
     get("results-empty").hidden = true;
     get("tables").hidden = !statisticalRecords.length;
     get("console").open = !statisticalRecords.length && !capture.images.length;
@@ -1687,11 +1713,14 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
 function buildGuidedScript(responses) {
   return [".tagolab_contextos <- list()\n.tagolab_fuente_graficos <- datos",...responses.map(response => analysisScript(response,responses.length > 1))].join("\n\n");
 }
+function selectedTagoResponses() {
+  return [...new Set([get("response").value,...Array.from(get("batch").querySelectorAll(":checked"), input => input.value)])].map(Number);
+}
 get("form").onsubmit = event => {
   event.preventDefault();
   task("Ejecutando el análisis…", async engine => {
     if (sheetEdits.size) throw new Error("Aplicá o descartá los cambios pendientes antes de analizar.");
-    const responses = [...new Set([get("response").value,...Array.from(get("batch").querySelectorAll(":checked"), input => input.value)])].map(Number);
+    const responses = selectedTagoResponses();
     get("status").textContent = "Validando datos y contando réplicas antes de ajustar…";
     await reviewModelInputs(engine,responses);
     invalidateTagoPlot();
@@ -1701,12 +1730,20 @@ get("form").onsubmit = event => {
       get("status").textContent = "Preparando el paquete para modelos mixtos…";
       await engine.installPackages(["nlme"]);
     }
-    await evaluate(engine, script, ["duncan","tukey","lsd","factorial"].includes(get("method").value), true);
+    await evaluate(engine, script, ["duncan","tukey","lsd","factorial"].includes(get("method").value), true, guidedTagoSignature());
   });
 };
 get("run-code").onclick = () => {
   if (sheetEdits.size) { get("status").textContent = "Aplicá o descartá los cambios de la tabla antes de ejecutar."; return; }
-  return task("Ejecutando el código R…", engine => evaluate(engine, get("code").value));
+  return task("Ejecutando el código R…", async engine => {
+    const script=get("code").value;
+    let signature=null;
+    try {
+      if (currentTable && script===buildGuidedScript(selectedTagoResponses())) signature=guidedTagoSignature();
+    } catch { /* El código manual no depende de la configuración guiada. */ }
+    invalidateTagoPlot();
+    await evaluate(engine,script,false,false,signature);
+  });
 };
 get("image-example").onclick = () => {
   if (!imagePaths.some(path => /\.png$/i.test(path))) {
@@ -1721,6 +1758,7 @@ get("image-example").onclick = () => {
         throw new Error("No se pudo preparar el lector PNG. Volvé a intentar.");
       }
     }
+    invalidateTagoPlot();
     await evaluate(engine, get("image-code").textContent);
   });
 };
@@ -1740,13 +1778,13 @@ function downloadBlob(name, blob) {
 get("download").onclick = () => download("tagolab-resultados.txt", lastOutput);
 async function prepareCurrentTagoPlan(engine) {
   if (!currentTable) return null;
-  const ids = [...new Set([get("response").value,...Array.from(get("batch").querySelectorAll(":checked"),input=>input.value)])].map(Number);
+  const ids = selectedTagoResponses();
   if (!ids.length || ids.some(id=>!Number.isSafeInteger(id)||id<1||id>tableColumns.length)) return {note:"La configuración guiada actual está incompleta (falta la respuesta)."};
   const label = id => get(id).selectedOptions[0]?.textContent?.trim() || "sin elegir";
+  if(tagoTrace.steps.some(step=>step.kind==="Análisis guiado"||step.kind==="Código R ejecutado"))
+    return {note:"Se reproducen los análisis y gráficos que se ejecutaron. Los cambios guiados o visuales pendientes no se ejecutan automáticamente."};
   try {
     const script = buildGuidedScript(ids);
-    const last = tagoTrace.steps.findLastIndex(step=>step.kind==="Análisis guiado");
-    if(last>=0 && tagoTrace.steps[last].code===script && tagoTrace.steps.slice(last+1).every(step=>step.kind==="Gráfico personalizado")) return null;
     for (const id of ids) {
       const value=await engine.evalR(analysisScript(id,ids.length>1,"preflight"));
       await engine.destroy(value);
@@ -1767,7 +1805,7 @@ get("download-code").onclick = () => {
   if (!currentTable && !tagoTrace.steps.length) { download("tagolab-analisis.R",get("code").value); return; }
   task("Preparando el archivo para R de escritorio…", async engine => {
     const plan=await prepareCurrentTagoPlan(engine);
-    download("tagolab-analisis.R",await buildTagoRepro(engine,currentTable,get("code").value,plan,currentTagoPlotPlan()));
+    download("tagolab-analisis.R",await buildTagoRepro(engine,currentTable,get("code").value,plan));
   });
 };
 window.addEventListener("pagehide", event => {

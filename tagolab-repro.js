@@ -51,9 +51,8 @@ function traceTago(kind,code) {
 function rDump(engine,expr) {
   return engine.evalRString('paste(capture.output(dput('+expr+',control=c("keepNA","keepInteger","niceNames","showAttributes","hexNumeric"))),collapse=intToUtf8(10L))');
 }
-async function buildTagoRepro(engine,hasTable,draft,plan=null,plotPlan="") {
+async function buildTagoRepro(engine,hasTable,draft,plan=null) {
   const {source}=tagoTrace, steps=[...tagoTrace.steps];
-  if(plotPlan) steps.push({kind:"Gráfico personalizado",code:plotPlan});
   if(plan?.code) steps.push({kind:"Configuración guiada actual (no ejecutada en la web)",code:plan.code,meta:plan.meta});
   const applied=steps.filter(s=>s.kind!=="Análisis guiado"&&s.kind!=="Código R ejecutado"&&s.kind!=="Gráfico personalizado"&&!s.meta).length;
   const lines=[

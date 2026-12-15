@@ -43,6 +43,7 @@
 <link rel="stylesheet" href="pie-institucional.css?v=1">
 <link rel="stylesheet" href="lemarlab.css?v=23-graficos">
 <link rel="stylesheet" href="tagolab-entrada.css?v=3">
+<style>.lab-plot-inactive{opacity:.58} #lab-plot-provenance:empty{display:none} #lab-plot-provenance{font-weight:600}</style>
 </head>
 <body class="lab">
 <svg class="tagolab-filtros" width="0" height="0" aria-hidden="true">
@@ -224,8 +225,8 @@ print(imagenes)</textarea></label>
     <label id="lab-plot-axisx-field" hidden>Variable del eje X <select id="lab-plot-axisx"></select></label>
     <label id="lab-plot-axisy-field">Variable del eje Y <select id="lab-plot-axisy"></select></label>
     <label id="lab-plot-group-field">Agrupar por <select id="lab-plot-group"></select></label>
-    <label id="lab-plot-fit-field" hidden>Mostrar tendencia <select id="lab-plot-fit"><option value="none">Ninguna</option><option value="linear">Lineal</option><option value="smooth">Curva suave (LOESS)</option></select></label>
-    <label id="lab-plot-measure-field" hidden>Mostrar <select id="lab-plot-measure"><option value="count">Conteo</option><option value="percent">Porcentaje</option></select></label>
+    <label id="lab-plot-fit-field">Mostrar tendencia <select id="lab-plot-fit"><option value="none">Ninguna</option><option value="linear">Lineal</option><option value="smooth">Curva suave (LOESS)</option></select></label>
+    <label id="lab-plot-measure-field">Mostrar <select id="lab-plot-measure"><option value="count">Conteo</option><option value="percent">Porcentaje</option></select></label>
     <label>Paleta <select id="lab-plot-palette"><option value="classic">Clásica</option><option value="viridis">Viridis (accesible)</option><option value="soft">Tonos suaves</option><option value="gray">Escala de grises</option></select></label>
     <label class="lab-plot-custom-title">Título <input id="lab-plot-title" type="text" maxlength="140" placeholder="Automático"></label>
     <label>Etiqueta del eje X <input id="lab-plot-x" type="text" maxlength="100" placeholder="Automática"></label>
@@ -238,9 +239,10 @@ print(imagenes)</textarea></label>
     <label><input id="lab-plot-svg" type="checkbox"> Generar también SVG</label>
    </div>
    <div class="lab-buttons"><button id="lab-plot-build" type="button" disabled>Generar gráfico</button></div>
+   <p id="lab-plot-provenance" role="status"></p>
    <p id="lab-plot-custom-status" role="status"></p>
    <div id="lab-plot-custom-output" aria-label="Gráfico personalizado"></div>
-   <details class="lab-plot-code"><summary>Código R del gráfico</summary><pre id="lab-plot-r-code" tabindex="0">Elegí las opciones para ver su código.</pre></details>
+   <details class="lab-plot-code"><summary>Vista previa del código R del gráfico</summary><pre id="lab-plot-r-code" tabindex="0">Elegí las opciones para ver su código.</pre></details>
   </details>
   <section id="lab-tables" hidden aria-labelledby="lab-tables-title">
    <h3 id="lab-tables-title">Tablas y resumen</h3>
@@ -253,9 +255,9 @@ print(imagenes)</textarea></label>
 <script src="navegacion.js?v=7"></script>
 <script src="pie-institucional.js?v=2"></script>
 <script src="tagolab-entrada.js" defer></script>
-<script src="tagolab-repro.js?v=4-catalogo" defer></script>
-<script src="lemarlab.js?v=20-catalogo" defer></script>
-<script src="tagolab-catalogo.js?v=1" defer></script>
-<script src="tagolab-graficos.js?v=2-catalogo" defer></script>
+<script src="tagolab-repro.js?v=5-vigencia" defer></script>
+<script src="lemarlab.js?v=21-vigencia" defer></script>
+<script src="tagolab-catalogo.js?v=2" defer></script>
+<script src="tagolab-graficos.js?v=3-vigencia" defer></script>
 <script src="regreso-pv.js?v=1" defer></script></body>
 </html>
