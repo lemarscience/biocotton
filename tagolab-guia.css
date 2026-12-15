@@ -336,3 +336,93 @@ html[data-theme="dark"] .tago-guide{--tg-bg:#14272c;--tg-ink:#e8f4ee;--tg-muted:
 .tago-guide[data-open="true"][data-tone="teach"]:not([data-speaking="true"]) .tago-living-signal{opacity:1;transform:none}
 .tago-guide[data-tone="teach"]:not([data-speaking="true"]) .tago-living-signal i{display:none}
 .tago-guide[data-tone="teach"]:not([data-speaking="true"]) .tago-living-signal::after{content:"?";font-size:.72rem;line-height:.85;font-weight:800}
+
+/* Ground contact under the real mesh. Only the shadow changes width. */
+.tago-actor .tago-floor-contact{display:none;position:absolute;z-index:0;left:50%;bottom:4%;height:4%;width:52%;
+  pointer-events:none;border-radius:50%;opacity:.48;filter:blur(2px);
+  background:radial-gradient(ellipse at center,#17222091 0%,#1722204d 45%,#17222000 76%);
+  transform:translateX(calc(-50% + var(--tago-floor-shift,0px))) scaleX(var(--tago-floor-press,1))}
+.tago-actor[data-figure="3d"] .tago-floor-contact{display:block}
+.tago-blender-figure{z-index:1}
+html[data-theme="dark"] .tago-floor-contact{opacity:.70}
+@media(min-width:980px){.tago-guide .tago-guide-card{width:min(510px,calc(100vw - var(--tg-edge)*2))}}
+
+
+/* Segmented emergency rig: the live 3D canvas and the Blender still remain separate paths.
+ * Stable viewBox pivots allow the elbows/wrists to inherit the shoulder, never rotate about a mesh center.
+ */
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]){
+  animation:none!important;
+  --tf-body:0deg;--tf-head:0deg;--tf-hy:0px;--tf-l:-3deg;--tf-r:3deg;
+  --tf-el:-8deg;--tf-er:8deg;--tf-wl:3deg;--tf-wr:-3deg;
+  --tf-brow:0px;--tf-eye:1;--tf-smile:1;
+}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) :is(.tago-rig-upper,.tago-rig-arm,.tago-rig-elbow,.tago-rig-wrist,.tago-rig-eye-pose,.tago-rig-brows,.tago-actor-head){
+  animation:none;transition:transform .38s cubic-bezier(.2,.72,.35,1);
+}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) :is(.tago-rig-upper,.tago-rig-arm,.tago-rig-elbow,.tago-rig-wrist,.tago-rig-eye-pose,.tago-rig-eyes,.tago-rig-mouth,.tago-rig-shadow,.tago-rig-smile,.tago-rig-brows){transform-box:view-box}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-upper{transform-origin:70px 139px;transform:rotate(var(--tf-body));animation:tago-fb-body-breathe 5.3s ease-in-out infinite}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-actor-head{background:transparent;transform:translateY(var(--tf-hy)) rotate(var(--tf-head));animation:tago-fb-head-breathe 5.3s ease-in-out infinite}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-arm-left{transform-origin:41px 76px;transform:rotate(var(--tf-l))}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-arm-right{transform-origin:100px 76px;transform:rotate(var(--tf-r))}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-elbow-left{transform-origin:27px 104px;transform:rotate(var(--tf-el))}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-elbow-right{transform-origin:113px 104px;transform:rotate(var(--tf-er))}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-wrist-left{transform-origin:27px 127px;transform:rotate(var(--tf-wl))}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-wrist-right{transform-origin:113px 127px;transform:rotate(var(--tf-wr))}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-brows{transform:translateY(var(--tf-brow))}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-eye-pose{transform-origin:24px 29px;transform:scaleY(var(--tf-eye))}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-eyes{transform-origin:24px 29px;animation:tago-fb-blink 5.35s ease-in-out infinite}
+.tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) .tago-rig-smile{transform-origin:25px 42px;transform:scaleX(var(--tf-smile));transition:opacity .14s ease,transform .3s ease}
+.tago-rig-mouth{opacity:0;transform-origin:24.5px 42px}
+.tago-rig-shadow{pointer-events:none}
+html[data-theme="dark"] .tago-guide[data-art="symbol"] .tago-rig-shadow{filter:brightness(1.45);opacity:.85}
+
+/* Context poses. Supports the actual tone attributes and explicit gesture overrides. */
+.tago-guide[data-art="symbol"][data-tone="wait"] .tago-actor:not([data-figure="3d"]),
+.tago-guide[data-art="symbol"] .tago-actor[data-gesture="think"]:not([data-figure="3d"]){
+  --tf-body:-2deg;--tf-head:-7deg;--tf-hy:.8px;--tf-l:-98deg;--tf-el:-56deg;--tf-wl:-13deg;--tf-eye:.83;--tf-brow:.65px;
+}
+.tago-guide[data-art="symbol"][data-tone="teach"] .tago-actor:not([data-figure="3d"]),
+.tago-guide[data-art="symbol"] .tago-actor[data-gesture="point"]:not([data-figure="3d"]){
+  --tf-body:-1.4deg;--tf-head:3.5deg;--tf-l:38deg;--tf-el:18deg;--tf-wl:-12deg;
+}
+.tago-guide[data-art="symbol"][data-side="left"][data-tone="teach"] .tago-actor:not([data-figure="3d"]),
+.tago-guide[data-art="symbol"][data-side="left"] .tago-actor[data-gesture="point"]:not([data-figure="3d"]){
+  --tf-body:1.4deg;--tf-head:-3.5deg;--tf-l:-3deg;--tf-el:-8deg;--tf-wl:3deg;--tf-r:-38deg;--tf-er:-18deg;--tf-wr:12deg;
+}
+.tago-guide[data-art="symbol"][data-tone="attention"] .tago-actor:not([data-figure="3d"]),
+.tago-guide[data-art="symbol"] .tago-actor[data-gesture="notice"]:not([data-figure="3d"]){
+  --tf-body:1.8deg;--tf-head:1.2deg;--tf-hy:-.8px;--tf-l:-10deg;--tf-el:-22deg;
+  --tf-r:-29deg;--tf-er:-43deg;--tf-wr:10deg;--tf-eye:1.2;--tf-brow:-.8px;--tf-smile:.72;
+}
+.tago-guide[data-art="symbol"][data-tone="success"] .tago-actor:not([data-figure="3d"]),
+.tago-guide[data-art="symbol"] .tago-actor:is([data-gesture="celebrate"],[data-gesture="nod"]):not([data-figure="3d"]){
+  --tf-body:.8deg;--tf-head:2deg;--tf-l:25deg;--tf-r:-25deg;--tf-el:46deg;--tf-er:-46deg;
+  --tf-wl:9deg;--tf-wr:-9deg;--tf-eye:.93;--tf-smile:1.12;
+}
+.tago-guide[data-art="symbol"] .tago-actor[data-gesture="wave"]:not([data-figure="3d"]){
+  --tf-r:-71deg;--tf-er:-41deg;--tf-wr:3deg;--tf-head:-4deg;--tf-l:-3deg;--tf-el:-8deg;
+}
+.tago-guide[data-art="symbol"] .tago-actor[data-gesture="wave"]:not([data-figure="3d"]) .tago-rig-wrist-right{animation:tago-fb-wave-wrist .72s ease-in-out 3}
+.tago-guide[data-art="symbol"] .tago-actor[data-gesture="notice"]:not([data-figure="3d"]) .tago-rig-wrist-right{animation:tago-fb-emphasis 1.06s ease-in-out 2}
+.tago-guide[data-art="symbol"] .tago-actor:is([data-gesture="celebrate"],[data-gesture="nod"]):not([data-figure="3d"]) .tago-actor-head{animation:tago-fb-nod .86s ease-in-out 2}
+.tago-guide[data-art="symbol"][data-speaking="true"] .tago-actor:not([data-figure="3d"]) .tago-rig-mouth{opacity:1;animation:tago-fb-mouth .79s ease-in-out infinite}
+.tago-guide[data-art="symbol"][data-speaking="true"] .tago-actor:not([data-figure="3d"]) .tago-rig-smile{opacity:0}
+.tago-guide[data-art="symbol"][data-speaking="true"] .tago-actor:not([data-figure="3d"]):not([data-gesture="wave"]) .tago-rig-wrist-left{animation:tago-fb-talk-hand 2.9s ease-in-out infinite}
+
+@keyframes tago-fb-body-breathe{0%,100%{translate:0 0}52%{translate:0 -1.05px}}
+@keyframes tago-fb-head-breathe{0%,100%{translate:0 0}52%{translate:0 -.76px}}
+@keyframes tago-fb-blink{0%,30%,34%,73%,77%,100%{transform:scaleY(1)}32%,75%{transform:scaleY(.05)}}
+@keyframes tago-fb-mouth{0%,100%{transform:scale(1,.26)}17%{transform:scale(1.02,.87)}36%{transform:scale(.76,.53)}55%{transform:scale(.93,1.12)}73%{transform:scale(.92,.41)}87%{transform:scale(.68,.78)}}
+@keyframes tago-fb-wave-wrist{0%,100%{rotate:0deg}48%{rotate:17deg}}
+@keyframes tago-fb-emphasis{0%,100%{rotate:0deg}27%{rotate:9deg}54%{rotate:-5deg}}
+@keyframes tago-fb-talk-hand{0%,100%{rotate:0deg}24%{rotate:-7deg}59%{rotate:4.5deg}76%{rotate:0deg}}
+@keyframes tago-fb-nod{0%,100%{rotate:0deg;translate:0 0}40%{rotate:-5deg;translate:0 .85px}70%{rotate:-.75deg;translate:0 .27px}}
+
+/* Keep the grounded figure neutral without clipping head/limbs or announcing movement. */
+.tago-guide[data-art="symbol"][data-motion="off"] .tago-actor:not([data-figure="3d"]) :is(.tago-rig-upper,.tago-rig-arm,.tago-rig-elbow,.tago-rig-wrist,.tago-rig-brows,.tago-rig-eye-pose,.tago-actor-head){
+  transform:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+  .tago-guide[data-art="symbol"] .tago-actor:not([data-figure="3d"]) :is(.tago-rig-upper,.tago-rig-arm,.tago-rig-elbow,.tago-rig-wrist,.tago-rig-brows,.tago-rig-eye-pose,.tago-actor-head){transform:none!important}
+}

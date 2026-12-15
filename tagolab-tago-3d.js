@@ -141,6 +141,7 @@ const mountTago3D=(()=>{
     }
     try{draw=webgl(canvas,indices);}catch{cpu();}
     const output=new Float32Array(count*6),poses=[];
+    const act=typeof createTagoPerformance==="function"?createTagoPerformance():null;
     const choreography=typeof createTagoChoreography==="function"?createTagoChoreography():null;
     let raf=0,prior=performance.now(),lastDraw=-Infinity,time=0,working=true,gesture="",gTime=0,
       speaking=false,sTime=0,wordTime=0,word="",yaw=-.14,pitch=0,drive=0,blink=0,jaw=0,wide=1,hover=false,visible=true,drewStatic=false;
@@ -223,7 +224,13 @@ const mountTago3D=(()=>{
       const w=Math.max(1,Math.round(bounds.width*scale)),h=Math.max(1,Math.round(bounds.height*scale));
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       const ratio=h/w, s=2/3.13;
-      const lift=paused?0:Math.sin(time*1.4)*.021;
+      const movement=act?.(time,dt,{paused,tone:guide.dataset.tone,speaking,beat,
+        cursor:!!cursor,side:guide.dataset.side,open:guide.dataset.open==="true"});
+      const stance=movement||{mode:"rest",lift:0,hip:0,chest:0,head:[0,0,0],torso:[0,0,0],elbow:0,hand:0,reach:0,pressure:1,shadowX:0};
+      if(actor.dataset.performance!==stance.mode)actor.dataset.performance=stance.mode;
+      actor.style.setProperty("--tago-floor-press",stance.pressure.toFixed(3));
+      actor.style.setProperty("--tago-floor-shift",(stance.shadowX*67).toFixed(2)+"px");
+      const lift=stance.lift;
       const amount=paused?0:clamp(gTime/.34)*clamp((1.95-gTime)/.46);
       const wave=gesture==="wave"?amount:0, cheer=gesture==="celebrate"?amount:0, think=gesture==="think"?amount:0,
         point=gesture==="point"?amount:0, nod=gesture==="nod"?amount:0, notice=gesture==="notice"?amount:0,
@@ -231,7 +238,8 @@ const mountTago3D=(()=>{
         impatient=gesture==="impatient"?amount:0, cap=gesture==="cap"?amount:0;
       const tap=impatient*Math.max(0,Math.sin(gTime*17));
       const nodAngle=nod*.19*Math.max(0,Math.sin(gTime*9.6));
-      const root=trs(pitch+gazePitch*.21,mix(yaw,gazeYaw*.43-.025,gazeWeight),paused?0:.019*Math.sin(time*1.16));
+      // Keep the feet on the horizontal floor. Attention pitch is carried by torso and neck.
+      const root=trs(0,mix(yaw,gazeYaw*.43-.025,gazeWeight),0);
       const clip=choreography?.sample(time,{speaking,writing:actor.dataset.writing==="true",
         tone:guide.dataset.tone,hover,gesture,paused});
       if(clip&&actor.dataset.clip!==clip.id)actor.dataset.clip=clip.id;
@@ -239,18 +247,22 @@ const mountTago3D=(()=>{
       for(let index=0;index<parts.length;index++){
         const {name,parent,pivot,data,first}=parts[index];
         let rm=eye(),pos=pivot.slice();
-        if(name==="body"){rm=trs(.018*drive-.11*stretch+.075*rest,paused?0:Math.sin(time*1.38)*.073+.09*drive-.14*impatient,
-          paused?0:.035*Math.sin(time*1.20)-.059*think+.055*notice-.085*rest);
-          pos[0]-=.025*rest;pos[1]+=lift+.036*stretch-.040*rest+.012*tap;}
+        if(name==="body"){
+          rm=trs(.018*drive-.091*stretch+.062*rest+stance.torso[0]+pitch*.30+gazePitch*.15,
+            paused?0:Math.sin(time*1.38)*.041+.06*drive-.14*impatient+stance.torso[1],
+            paused?0:.023*Math.sin(time*1.20)-.049*think+.043*notice-.068*rest+stance.torso[2]);
+          pos[0]+=stance.hip-.023*rest;pos[1]+=lift+.017*stretch-.023*rest+.004*tap;
+        }
         if(name==="head")rm=trs(-.11*drive+.11*think+cheer*.18*Math.sin(gTime*10)+jaw*.049-nodAngle-
-          .14*rest+.11*stretch+.12*notice,paused?0:Math.sin(time*1.56)*.117-.16*think-.25*impatient,
-          -.063*think+.086*wave+.061*jaw+.19*rest-.065*cap);
+          .14*rest+.11*stretch+.12*notice+stance.head[0],paused?0:Math.sin(time*1.56)*.084-.133*think-.219*impatient+stance.head[1],
+          -.063*think+.086*wave+.061*jaw+.19*rest-.065*cap+stance.head[2]);
         if(name==="blink")rm=trs(0,0,0,1,Math.max(.06,1-.91*blink-.56*rest+.06*notice),1);
         if(name==="mouth"){rm=trs(0,0,0,wide,.25+jaw*1.67+cheer*.37,1);pos[1]-=jaw*.013;}
         if(name==="jaw"){rm=trs(jaw*.08,0,0);pos[1]-=jaw*.031;}
+        if(name==="armR"||name==="armL")pos[1]+=.0062*stance.chest;
         if(name==="armR")rm=trs(-.14*drive+.16*think,-.10*wave,(1.86+Math.sin(gTime*15)*.22)*wave+.55*cheer+.58*point+.035*drive*Math.sin(time*13)+.68*stretch+1.12*cap+.12*notice-.16*rest);
-        if(name==="foreR")rm=trs(.12*drive+.95*wave+.49*cap-.15*stretch,-.37*wave-.18*cap,.6*wave+.25*think+.11*point+.90*cap-.16*notice);
-        if(name==="handR")rm=trs(-.23*drive*Math.sin(time*13),.20*wave,Math.sin(gTime*20)*.39*wave);
+        if(name==="foreR")rm=trs(.12*drive+.95*wave+.49*cap-.15*stretch,-.37*wave-.18*cap,.6*wave+.25*think+.11*point+.90*cap-.16*notice+stance.elbow);
+        if(name==="handR")rm=trs(-.23*drive*Math.sin(time*13),.20*wave,Math.sin(gTime*20)*.39*wave+stance.hand);
         if(name==="armL")rm=trs(0,.14*cheer,-.34*cheer-.57*stretch+.065*rest);
         if(name==="foreL")rm=trs(.14*stretch,0,-.095*stretch);
         if(name==="legR"){rm=trs(-.05*tap,0,-.017*impatient);pos[1]+=.035*tap;}
@@ -276,6 +288,14 @@ const mountTago3D=(()=>{
         const rest=sub(pad,palm);
         const weight=1-.18*Math.max(stretch,cheer);
         reach(poses[partId.armL],poses[partId.foreL],left,lerp3(left[1],rest,weight));
+      }
+      const instruct=stance.reach*(1-clamp(drive/.38))*(1-Math.max(wave,cheer,cap,stretch));
+      if(writing&&instruct>.012&&!paused){
+        const [bm,bp]=poses[partId.body], pen=poses[partId.handR];
+        const target=plus(bp,vec(bm,stance.wrist));
+        reach(poses[partId.armR],poses[partId.foreR],pen,lerp3(pen[1],target,instruct));
+        const from=vec(pen[0],writing.direction);
+        pen[0]=mul(align(from,lerp3(unit(from),unit(vec(bm,stance.pencil)),instruct*.86)),pen[0]);
       }
       if(writing&&drive>.025&&!paused){
         const settle=clamp((time-writingStart-.28)/3.10);
@@ -303,6 +323,11 @@ const mountTago3D=(()=>{
         for(let i=0,k=first*6;i<data.length;i+=7,k+=6){
           if(hiddenInk){output[k]=2;output[k+1]=2;output[k+2]=0;continue;}
           let x=data[i]/4096,y=data[i+1]/4096,z=data[i+2]/4096;
+          if(name==="body"){
+            // Cloth shaping is restricted to upper torso vertices. The portrait and feet are rigid.
+            const rib=clamp((y-.41)/.47)*stance.chest;
+            x*=1+.013*rib;z*=1+.028*rib;y+=.003*rib;
+          }
           if(name==="portrait"&&z>.055){
             // Move the authentic photo with the geometry. No substitute eyes or duplicate lips.
             const hx=(x+.019)/.085,hy=(y-.239)/.069;
