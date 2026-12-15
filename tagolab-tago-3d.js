@@ -11,9 +11,9 @@ const mountTago3D=(()=>{
     const rgb=src.palette.map(s=>[0,2,4].map(i=>parseInt(s.slice(i,i+2),16)/255));
     let offset=0, indices=[];
     const parts=src.parts.map(([name,parent,pivot,v,f])=>{
-      const first=offset;offset+=v.length/7;
+      const first=offset,indexStart=indices.length;offset+=v.length/7;
       for(const i of f)indices.push(first+i);
-      return {name,parent,pivot,data:Float32Array.from(v),first};
+      return {name,parent,pivot,data:Float32Array.from(v),first,indexStart,indexCount:f.length};
     });
     return {rgb,parts,indices:Uint16Array.from(indices),count:offset,writing:src.writing};
   }
@@ -129,17 +129,25 @@ const mountTago3D=(()=>{
   }
   return async function mount(actor,guide,original){
     modelPromise ||= model();
-    const {parts,rgb,count,indices,writing}=await modelPromise;
+    const modelData=await modelPromise;
+    const {parts,rgb,count,indices,writing}=modelData;
     const partId=Object.fromEntries(parts.map(({name},i)=>[name,i]));
     let wasWriting=false, writingStart=0, inkVisible=0;
-    let canvas=original,draw,engine="webgl";
+    let canvas=original,draw,engine="webgl",native=null;
     function cpu(){
       const replacement=canvas.cloneNode();
       canvas.replaceWith(replacement);canvas=replacement;
       draw=software(canvas,indices);
       engine="canvas";
     }
-    try{draw=webgl(canvas,indices);}catch{cpu();}
+    if(typeof tagoThreeRenderer==="function"){
+      try{native=await tagoThreeRenderer(canvas,modelData);engine=native.engine;actor.dataset.blenderClips=String(native.clips);}
+      catch{
+        // A partially initialized WebGL2 context cannot be reused as WebGL1/2D.
+        const replacement=canvas.cloneNode();canvas.replaceWith(replacement);canvas=replacement;
+      }
+    }
+    if(!native)try{draw=webgl(canvas,indices);}catch{cpu();}
     const output=new Float32Array(count*6),poses=[];
     const act=typeof createTagoPerformance==="function"?createTagoPerformance():null;
     const choreography=typeof createTagoChoreography==="function"?createTagoChoreography():null;
@@ -147,7 +155,7 @@ const mountTago3D=(()=>{
       speaking=false,sTime=0,wordTime=0,word="",yaw=-.14,pitch=0,drive=0,blink=0,jaw=0,wide=1,hover=false,visible=true,drewStatic=false;
     canvas.addEventListener("webglcontextlost",e=>{
       e.preventDefault();
-      try{cpu();actor.dataset.engine=engine;drewStatic=false;wake();}
+      try{native?.dispose();native=null;delete actor.dataset.blenderClips;cpu();actor.dataset.engine=engine;drewStatic=false;wake();}
       catch{working=false;delete actor.dataset.figure;}
     },{once:true});
     const launch=actor.closest("button");
@@ -209,7 +217,7 @@ const mountTago3D=(()=>{
         jaw=mix(jaw,speaking?(.18+.72*pulses)*envelope:0,1-Math.exp(-25*dt));
         wide=mix(wide,speaking&&p<.65?(word.includes(":o")?.72:word.includes(":i")?1.18:1):1,1-Math.exp(-14*dt));
       }
-      const scale=engine==="canvas"?Math.min(1.7,Math.max(1.48,devicePixelRatio||1)):Math.min(2,devicePixelRatio||1);
+      const scale=engine==="canvas"?Math.min(1.7,Math.max(1.48,devicePixelRatio||1)):Math.min(2.15,Math.max(1.55,devicePixelRatio||1));
       const bounds=actor.getBoundingClientRect();
       if(paused){gazeYaw=0;gazePitch=0;gazeWeight=0;}
       else{
@@ -222,7 +230,7 @@ const mountTago3D=(()=>{
         gazeWeight=mix(gazeWeight,cursor?1:0,dtGaze);
       }
       const w=Math.max(1,Math.round(bounds.width*scale)),h=Math.max(1,Math.round(bounds.height*scale));
-      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+      if(!native&&(canvas.width!==w||canvas.height!==h)){canvas.width=w;canvas.height=h;}
       const ratio=h/w, s=2/3.13;
       const movement=act?.(time,dt,{paused,tone:guide.dataset.tone,speaking,beat,
         cursor:!!cursor,side:guide.dataset.side,open:guide.dataset.open==="true"});
@@ -244,6 +252,7 @@ const mountTago3D=(()=>{
         tone:guide.dataset.tone,hover,gesture,paused});
       if(clip&&actor.dataset.clip!==clip.id)actor.dataset.clip=clip.id;
       const lid=clamp(blink-(clip?.joints.blink?.[4]||0)+.4*rest);
+      const authored=native?.motion(dt,{mode:stance.mode,speaking,paused,gesture,writing:activelyWriting});
       for(let index=0;index<parts.length;index++){
         const {name,parent,pivot,data,first}=parts[index];
         let rm=eye(),pos=pivot.slice();
@@ -272,6 +281,10 @@ const mountTago3D=(()=>{
           const factor=name==="page"?1-drive:1;
           rm=mul(rm,trs(more[0]*factor,more[1]*factor,more[2]*factor));
           pos[0]+=more[3]*factor;pos[1]+=more[4]*factor;pos[2]+=more[5]*factor;
+        }
+        const key=authored?.[name];
+        if(key){
+          rm=mul(rm,key.r);pos[0]+=key.p[0];pos[1]+=key.p[1];pos[2]+=key.p[2];
         }
         if(name==="head"&&gazeWeight>.0001){
           // Leave room for spoken nods, stretches and notebook glances while maintaining cursor focus.
@@ -316,6 +329,12 @@ const mountTago3D=(()=>{
         if(activelyWriting&&amount>.96&&contact<.014)inkVisible=Math.max(inkVisible,Math.floor(settle*steps+.0001));
         actor.dataset.penGap=contact.toFixed(4);
       }else if(actor.dataset.penGap)delete actor.dataset.penGap;
+      if(native){
+        native.draw(poses,{chest:stance.chest,jaw,wide,lid,ink:inkVisible},w,h);
+        actor.dataset.figure="3d";actor.dataset.engine=engine;
+        drewStatic=paused;if(!paused)wake();
+        return;
+      }
       for(let index=0;index<parts.length;index++){
         const {name,data,first}=parts[index];
         const [m,tr]=poses[index];
