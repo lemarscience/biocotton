@@ -41,7 +41,7 @@
 <link rel="stylesheet" href="marcas.css">
 <link rel="stylesheet" href="navegacion.css?v=2">
 <link rel="stylesheet" href="pie-institucional.css?v=1">
-<link rel="stylesheet" href="lemarlab.css?v=22-usabilidad">
+<link rel="stylesheet" href="lemarlab.css?v=23-graficos">
 <link rel="stylesheet" href="tagolab-entrada.css?v=3">
 </head>
 <body class="lab">
@@ -209,6 +209,29 @@ print(imagenes)</textarea></label>
    <h3 id="lab-graphics-title">Vista de gráficos</h3>
    <div id="lab-plot-feature"></div>
   </section>
+  <details id="lab-plot-custom" hidden>
+   <summary>Personalizar gráfico</summary>
+   <p>Este panel cambia la presentación del último análisis, no los datos ni el modelo.</p>
+   <div class="lab-plot-custom-grid">
+    <label>Resultado <select id="lab-plot-scope"></select></label>
+    <label>Tipo de gráfico <select id="lab-plot-type"><option value="bars">Barras con error</option><option value="box">Cajas y bigotes (boxplot)</option><option value="points">Puntos con error</option><option value="interaction">Gráfico de interacción</option></select></label>
+    <label>Barras de error <select id="lab-plot-error"><option value="se">Error estándar (EE)</option><option value="sd">Desvío estándar (DE)</option><option value="none">Ninguna</option></select></label>
+    <label>Paleta <select id="lab-plot-palette"><option value="classic">Clásica</option><option value="viridis">Viridis (accesible)</option><option value="soft">Tonos suaves</option><option value="gray">Escala de grises</option></select></label>
+    <label class="lab-plot-custom-title">Título <input id="lab-plot-title" type="text" maxlength="140" placeholder="Automático"></label>
+    <label>Etiqueta del eje X <input id="lab-plot-x" type="text" maxlength="100" placeholder="Automática"></label>
+    <label>Etiqueta del eje Y <input id="lab-plot-y" type="text" maxlength="100" placeholder="Automática"></label>
+   </div>
+   <div class="lab-plot-custom-options">
+    <label><input id="lab-plot-individual" type="checkbox"> Mostrar datos individuales</label>
+    <label><input id="lab-plot-letters" type="checkbox" checked> Letras de significancia (CLD)</label>
+    <label><input id="lab-plot-clean" type="checkbox" checked> Estilo limpio</label>
+    <label><input id="lab-plot-svg" type="checkbox"> Generar también SVG</label>
+   </div>
+   <div class="lab-buttons"><button id="lab-plot-build" type="button" disabled>Generar gráfico</button></div>
+   <p id="lab-plot-custom-status" role="status"></p>
+   <div id="lab-plot-custom-output" aria-label="Gráfico personalizado"></div>
+   <details class="lab-plot-code"><summary>Código R del gráfico</summary><pre id="lab-plot-r-code" tabindex="0">Elegí las opciones para ver su código.</pre></details>
+  </details>
   <section id="lab-tables" hidden aria-labelledby="lab-tables-title">
    <h3 id="lab-tables-title">Tablas y resumen</h3>
    <div id="lab-summary"></div>
@@ -220,7 +243,8 @@ print(imagenes)</textarea></label>
 <script src="navegacion.js?v=7"></script>
 <script src="pie-institucional.js?v=2"></script>
 <script src="tagolab-entrada.js" defer></script>
-<script src="tagolab-repro.js?v=2" defer></script>
-<script src="lemarlab.js?v=18-usabilidad" defer></script>
+<script src="tagolab-repro.js?v=3-graficos" defer></script>
+<script src="lemarlab.js?v=19-graficos" defer></script>
+<script src="tagolab-graficos.js?v=1" defer></script>
 <script src="regreso-pv.js?v=1" defer></script></body>
 </html>

@@ -45,6 +45,7 @@ async function task(message, action) {
   taskBusy = true;
   cancelSheetDeletion();
   scheduleUnitPreview();
+  if (typeof cancelTagoPlotTimer === "function") cancelTagoPlotTimer();
   const controls = [...document.querySelectorAll(".lab-layout :is(input,select,button,textarea)")];
   const disabled = controls.map(control => control.disabled);
   controls.forEach(control => { control.disabled = true; });
@@ -66,6 +67,7 @@ async function task(message, action) {
     get("download-csv").disabled = !lastResultRecords.length;
     taskBusy = false;
     syncSheetButtons();
+    if (typeof syncTagoPlotControls === "function") syncTagoPlotControls();
     scheduleUnitPreview();
   }
 }
@@ -139,6 +141,7 @@ async function importTable(engine, expression, structure) {
   preflightStatus.hidden = true;
   if (structure) restoreSheetAnalysis(structure.state);
   currentTable = true;
+  if(!structure && typeof invalidateTagoPlot === "function") invalidateTagoPlot();
   get("data-status").textContent = metadata[0] + " filas · " + count + " columnas";
   get("sheet-preview").hidden = false;
   get("sheet-status").textContent = "";
@@ -883,6 +886,14 @@ function analysisScript(response, batch, preview = false) {
     grupo$y <- ${transformation[0]}
     nota_escala <- "El modelo, las comparaciones y los IC usan la escala transformada. La media retransformada es una estimación puntual aproximada, no la media aritmética observada; no se aplica corrección de sesgo."
     cat(nota_escala,"\\n"); emitir("aviso",nivel,nota_escala)` : ""}
+    if (exists(".tagolab_contextos", envir=.GlobalEnv, inherits=FALSE)) {
+      contextos_grafico <- get(".tagolab_contextos",envir=.GlobalEnv,inherits=FALSE)
+      id_grafico <- length(contextos_grafico)+1L
+      contextos_grafico[[id_grafico]] <- grupo[c("y","tratamiento","factorB")]
+      assign(".tagolab_contextos",contextos_grafico,envir=.GlobalEnv)
+      emitir("contexto",nivel,id_grafico,${factor ? "TRUE" : "FALSE"},names(datos)[${treatment}],
+        ${factor ? `names(datos)[${factor}]` : '""'},variable,nrow(grupo),${aggregateUnits ? "TRUE" : "FALSE"})
+    }
     agrupacion <- ${factor ? 'interaction(grupo$tratamiento, grupo$factorB, sep=" × ", drop=TRUE)' : 'grupo$tratamiento'}
     muestras <- split(grupo$y, agrupacion)
     ${method === "descriptive" || (repeated && fixed === "factorB") ? "" : 'if (nlevels(grupo$tratamiento) < 2) stop("Se requieren al menos dos tratamientos.")'}
@@ -1609,11 +1620,13 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
       }
     }
     if (plotNotes.length) lastOutput = [lastOutput,...plotNotes].filter(Boolean).join("\n");
-    renderSummary(records);
-    setResultDownloads(records);
+    const statisticalRecords=records.filter(row=>row[0]!=="contexto");
+    renderSummary(statisticalRecords);
+    setResultDownloads(statisticalRecords);
+    if(installPlots || records.some(row=>row[0]==="contexto")) acceptTagoPlotResults(records);
     get("results-empty").hidden = true;
-    get("tables").hidden = !records.length;
-    get("console").open = !records.length && !capture.images.length;
+    get("tables").hidden = !statisticalRecords.length;
+    get("console").open = !statisticalRecords.length && !capture.images.length;
     get("output").textContent = lastOutput || "La ejecución terminó sin salida de texto.";
     get("graphics").hidden = !capture.images.length;
     const figures = capture.images.map((bitmap, index) => {
@@ -1653,6 +1666,9 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
   }
 }
 
+function buildGuidedScript(responses) {
+  return [".tagolab_contextos <- list()",...responses.map(response => analysisScript(response,responses.length > 1))].join("\n\n");
+}
 get("form").onsubmit = event => {
   event.preventDefault();
   task("Ejecutando el análisis…", async engine => {
@@ -1660,7 +1676,8 @@ get("form").onsubmit = event => {
     const responses = [...new Set([get("response").value,...Array.from(get("batch").querySelectorAll(":checked"), input => input.value)])].map(Number);
     get("status").textContent = "Validando datos y contando réplicas antes de ajustar…";
     await reviewModelInputs(engine,responses);
-    const script = responses.map(response => analysisScript(response,responses.length > 1)).join("\n\n");
+    invalidateTagoPlot();
+    const script = buildGuidedScript(responses);
     get("code").value = script;
     if (get("method").value === "repeated" && !await engine.evalRBoolean('requireNamespace("nlme",quietly=TRUE)')) {
       get("status").textContent = "Preparando el paquete para modelos mixtos…";
@@ -1709,9 +1726,9 @@ async function prepareCurrentTagoPlan(engine) {
   if (!ids.length || ids.some(id=>!Number.isSafeInteger(id)||id<1||id>tableColumns.length)) return {note:"La configuración guiada actual está incompleta (falta la respuesta)."};
   const label = id => get(id).selectedOptions[0]?.textContent?.trim() || "sin elegir";
   try {
-    const script = ids.map(id=>analysisScript(id,ids.length>1)).join("\n\n");
+    const script = buildGuidedScript(ids);
     const last = tagoTrace.steps.findLastIndex(step=>step.kind==="Análisis guiado");
-    if(last>=0 && tagoTrace.steps[last].code===script && tagoTrace.steps.length===last+1) return null;
+    if(last>=0 && tagoTrace.steps[last].code===script && tagoTrace.steps.slice(last+1).every(step=>step.kind==="Gráfico personalizado")) return null;
     for (const id of ids) {
       const value=await engine.evalR(analysisScript(id,ids.length>1,"preflight"));
       await engine.destroy(value);
@@ -1732,7 +1749,7 @@ get("download-code").onclick = () => {
   if (!currentTable && !tagoTrace.steps.length) { download("tagolab-analisis.R",get("code").value); return; }
   task("Preparando el archivo para R de escritorio…", async engine => {
     const plan=await prepareCurrentTagoPlan(engine);
-    download("tagolab-analisis.R",await buildTagoRepro(engine,currentTable,get("code").value,plan));
+    download("tagolab-analisis.R",await buildTagoRepro(engine,currentTable,get("code").value,plan,currentTagoPlotPlan()));
   });
 };
 window.addEventListener("pagehide", event => {

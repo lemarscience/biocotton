@@ -263,3 +263,19 @@ html[data-theme="dark"] .lab-sheet-has-pending #lab-sheet-apply:enabled { backgr
 #lab-plot-feature figcaption { display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:.8rem; }
 #lab-plot-feature a[download] { padding:5px 9px; font-weight:650; color:var(--lab-accent); }
 @media(max-width:420px){#lab-plot-feature figure img{max-height:240px}.lab-review p{font-size:.8rem}}
+
+#lab-plot-custom { margin-top:12px; border:1px solid var(--lab-line); border-radius:10px; padding:9px 11px; }
+#lab-plot-custom > summary { margin:0; }
+.lab-plot-custom-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr)); align-items:end; gap:5px 9px; }
+.lab-card .lab-plot-custom-grid label { min-width:0; margin:0; }
+.lab-plot-custom-grid :is(input,select) { width:100%; }
+.lab-plot-custom-title { grid-column:1 / -1; }
+.lab-plot-custom-options { display:flex; flex-wrap:wrap; gap:5px 13px; margin:10px 0; }
+.lab-card .lab-plot-custom-options label { display:inline-flex; align-items:center; gap:5px; margin:0; cursor:pointer; }
+.lab-plot-custom-options input { accent-color:var(--lab-accent); }
+#lab-plot-custom-status:empty,#lab-plot-custom-output:empty { display:none; }
+#lab-plot-custom-output figure { margin:10px 0 0; }
+#lab-plot-custom-output img { display:block; width:100%; max-width:850px; height:auto; border:1px solid var(--lab-line); border-radius:7px; }
+#lab-plot-custom-output figcaption { display:flex; flex-wrap:wrap; gap:5px 12px; padding-top:5px; font-size:.8rem; }
+#lab-plot-custom-output a { color:var(--lab-accent); font-weight:650; }
+.lab-plot-code pre { max-height:25rem; overflow:auto; padding:8px; background:var(--lab-field); font-size:.76rem; }
