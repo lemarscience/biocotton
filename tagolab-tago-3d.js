@@ -4,7 +4,7 @@
 const mountTago3D=(()=>{
   let modelPromise;
   async function model(){
-    const r=await fetch("tagolab-tago-figura.bin?v=3");
+    const r=await fetch("tagolab-tago-figura.bin?v=4");
     if(!r.ok)throw new Error("Modelo no disponible");
     const decoded=r.body.pipeThrough(new DecompressionStream("gzip"));
     const src=await new Response(decoded).json();
@@ -15,7 +15,7 @@ const mountTago3D=(()=>{
       for(const i of f)indices.push(first+i);
       return {name,parent,pivot,data:Float32Array.from(v),first};
     });
-    return {rgb,parts,indices:Uint16Array.from(indices),count:offset};
+    return {rgb,parts,indices:Uint16Array.from(indices),count:offset,writing:src.writing};
   }
   const eye=()=>[1,0,0,0,1,0,0,0,1];
   const trs=(x,y,z,sx=1,sy=1,sz=1)=>{
@@ -28,6 +28,31 @@ const mountTago3D=(()=>{
     return a[k]*b[j]+a[k+1]*b[j+3]+a[k+2]*b[j+6];
   });
   const plus=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const scale3=(a,b)=>[a[0]*b,a[1]*b,a[2]*b];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const length=a=>Math.hypot(...a);
+  const unit=a=>scale3(a,1/Math.max(length(a),.00001));
+  const lerp3=(a,b,v)=>a.map((x,i)=>x+(b[i]-x)*v);
+  function align(from,to){
+    const a=unit(from),b=unit(to),c=dot(a,b),v=cross(a,b);
+    if(c>.999999)return eye();
+    const [x,y,z]=v,k=1/Math.max(.0001,1+c);
+    return [1-(y*y+z*z)*k,-z+x*y*k,y+x*z*k,z+x*y*k,1-(x*x+z*z)*k,-x+y*z*k,-y+x*z*k,x+y*z*k,1-(x*x+y*y)*k];
+  }
+  function reach(shoulder,elbow,wrist,target){
+    const [am,a]=shoulder,[em,e]=elbow,[wm,w]=wrist;
+    const L=length(sub(e,a)),R=length(sub(w,e));
+    const axis=unit(sub(target,a)),d=clamp(length(sub(target,a)),Math.abs(L-R)+.004,L+R-.005);
+    const q=(L*L-R*R+d*d)/(2*d);
+    const side=unit(sub(sub(e,a),scale3(axis,dot(sub(e,a),axis))));
+    const bent=plus(plus(a,scale3(axis,q)),scale3(side,Math.sqrt(Math.max(.00001,L*L-q*q))));
+    const at=plus(a,scale3(axis,d));
+    shoulder[0]=mul(align(sub(e,a),sub(bent,a)),am);
+    elbow[0]=mul(align(sub(w,e),sub(at,bent)),em);
+    elbow[1]=bent;wrist[1]=at;
+  }
   const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
   const mix=(a,b,k)=>a+(b-a)*k;
   function webgl(canvas,indices){
@@ -104,7 +129,9 @@ const mountTago3D=(()=>{
   }
   return async function mount(actor,guide,original){
     modelPromise ||= model();
-    const {parts,rgb,count,indices}=await modelPromise;
+    const {parts,rgb,count,indices,writing}=await modelPromise;
+    const partId=Object.fromEntries(parts.map(({name},i)=>[name,i]));
+    let wasWriting=false, writingStart=0, inkVisible=0;
     let canvas=original,draw,engine="webgl";
     function cpu(){
       const replacement=canvas.cloneNode();
@@ -123,6 +150,23 @@ const mountTago3D=(()=>{
       catch{working=false;delete actor.dataset.figure;}
     },{once:true});
     const launch=actor.closest("button");
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+    let cursor=null,gazeYaw=0,gazePitch=0,gazeWeight=0;
+    const clearCursor=()=>{cursor=null;};
+    // Capture observation only: Tago follows all desktop pointer positions without consuming the UI event.
+    window.addEventListener("pointermove",e=>{
+      if(e.pointerType==="touch"){clearCursor();return;}
+      if(!e.isPrimary||(e.pointerType!=="mouse"&&e.pointerType!=="pen"))return;
+      cursor={x:e.clientX,y:e.clientY};
+    },{capture:true,passive:true});
+    window.addEventListener("pointerdown",e=>{
+      if(e.pointerType==="touch")clearCursor();
+    },{capture:true,passive:true});
+    window.addEventListener("pointerout",e=>{
+      if(!e.relatedTarget)clearCursor();
+    },{capture:true,passive:true});
+    window.addEventListener("blur",clearCursor);
+    reduced.addEventListener("change",()=>{drewStatic=false;wake();});
     function wake(){if(!raf&&working)raf=requestAnimationFrame(frame);}
     const io=new IntersectionObserver(items=>{visible=items[0].isIntersecting;if(visible)wake();});
     io.observe(actor);
@@ -132,11 +176,11 @@ const mountTago3D=(()=>{
     const resize=new ResizeObserver(()=>{drewStatic=false;wake();});resize.observe(actor);
     launch.addEventListener("pointerenter",e=>{hover=e.pointerType==="mouse";wake();});
     launch.addEventListener("pointerleave",()=>{hover=false;});
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden){drewStatic=false;wake();}});
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)clearCursor();else{drewStatic=false;wake();}});
     function frame(now){
       raf=0;
       if(document.hidden||guide.hidden||!visible||!working)return;
-      const paused=guide.dataset.motion==="off";
+      const paused=guide.dataset.motion==="off"||reduced.matches;
       if(paused&&drewStatic)return;
       if(now-lastDraw<(engine==="canvas"?49:27)){wake();return;}
       const dt=clamp((now-prior)/1000,0,.075);
@@ -144,6 +188,9 @@ const mountTago3D=(()=>{
       const current=actor.dataset.gesture||"";
       if(gesture!==current){gesture=current;gTime=0;}else gTime+=dt;
       const live=guide.dataset.speaking==="true";
+      const activelyWriting=actor.dataset.writing==="true"&&!paused;
+      if(activelyWriting&&!wasWriting){writingStart=time;inkVisible=0;}
+      wasWriting=activelyWriting;
       if(live&&!speaking){sTime=0;wordTime=time;}else sTime+=dt;
       speaking=live;
       const beat=guide.dataset.voiceBeat||"";
@@ -163,6 +210,16 @@ const mountTago3D=(()=>{
       }
       const scale=engine==="canvas"?Math.min(1.7,Math.max(1.48,devicePixelRatio||1)):Math.min(2,devicePixelRatio||1);
       const bounds=actor.getBoundingClientRect();
+      if(paused){gazeYaw=0;gazePitch=0;gazeWeight=0;}
+      else{
+        const dtGaze=1-Math.exp(-7*dt);
+        // Soften near the fixed portrait: no snapping to edge directions or aggressive profile angles.
+        const dx=cursor?(cursor.x-(bounds.left+bounds.width*.5))/Math.max(innerWidth,320):0;
+        const dy=cursor?(cursor.y-(bounds.top+bounds.height*.18))/Math.max(innerHeight,320):0;
+        gazeYaw=mix(gazeYaw,.35*Math.tanh(dx*1.25),dtGaze);
+        gazePitch=mix(gazePitch,.24*Math.tanh(dy*1.25),dtGaze);
+        gazeWeight=mix(gazeWeight,cursor?1:0,dtGaze);
+      }
       const w=Math.max(1,Math.round(bounds.width*scale)),h=Math.max(1,Math.round(bounds.height*scale));
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       const ratio=h/w, s=2/3.13;
@@ -174,7 +231,7 @@ const mountTago3D=(()=>{
         impatient=gesture==="impatient"?amount:0, cap=gesture==="cap"?amount:0;
       const tap=impatient*Math.max(0,Math.sin(gTime*17));
       const nodAngle=nod*.19*Math.max(0,Math.sin(gTime*9.6));
-      const root=trs(pitch,yaw,paused?0:.019*Math.sin(time*1.16));
+      const root=trs(pitch+gazePitch*.21,mix(yaw,gazeYaw*.43-.025,gazeWeight),paused?0:.019*Math.sin(time*1.16));
       const clip=choreography?.sample(time,{speaking,writing:actor.dataset.writing==="true",
         tone:guide.dataset.tone,hover,gesture,paused});
       if(clip&&actor.dataset.clip!==clip.id)actor.dataset.clip=clip.id;
@@ -200,13 +257,43 @@ const mountTago3D=(()=>{
         if(name==="book")rm=trs(drive*-.15+.10*cheer,paused?0:Math.sin(time*2.0)*.026,.05*drive);
         const more=clip?.joints[name];
         if(more){
-          rm=mul(rm,trs(more[0],more[1],more[2]));
-          pos[0]+=more[3];pos[1]+=more[4];pos[2]+=more[5];
+          const factor=name==="page"?1-drive:1;
+          rm=mul(rm,trs(more[0]*factor,more[1]*factor,more[2]*factor));
+          pos[0]+=more[3]*factor;pos[1]+=more[4]*factor;pos[2]+=more[5]*factor;
+        }
+        if(name==="head"&&gazeWeight>.0001){
+          // Leave room for spoken nods, stretches and notebook glances while maintaining cursor focus.
+          rm=mul(rm,trs(gazePitch*.61,gazeYaw*.76,0));
         }
         const [pm,pt]=parent<0?[root,[0,0,0]]:poses[parent];
         const m=mul(pm,rm),tr=plus(pt,vec(pm,pos));
         poses[index]=[m,tr];
+      }
+      if(writing&&drive>.025&&!paused){
+        const settle=clamp((time-writingStart-.28)/3.10);
+        const steps=writing.track.length-1;
+        const n=Math.min(steps-1,Math.floor(settle*steps)),fraction=settle*steps-n;
+        const local=lerp3(writing.track[n],writing.track[n+1],fraction);
+        const [bm,bp]=poses[partId.book];
+        const goal=plus(bp,vec(bm,local));
+        const pen=poses[partId.handR];
+        const aim=vec(poses[partId.body][0],[-.67,-.63,.23]);
+        const from=vec(pen[0],writing.direction);
+        const amount=clamp(drive*(1-Math.max(wave,cheer,cap,stretch)));
+        const adjusted=mul(align(from,lerp3(unit(from),unit(aim),amount)),pen[0]);
+        const want=sub(goal,vec(adjusted,writing.tip));
+        reach(poses[partId.armR],poses[partId.foreR],pen,lerp3(pen[1],want,amount));
+        pen[0]=adjusted;
+        const contact=length(sub(goal,plus(pen[1],vec(pen[0],writing.tip))));
+        if(activelyWriting&&amount>.96&&contact<.014)inkVisible=Math.max(inkVisible,Math.floor(settle*steps+.0001));
+        actor.dataset.penGap=contact.toFixed(4);
+      }else if(actor.dataset.penGap)delete actor.dataset.penGap;
+      for(let index=0;index<parts.length;index++){
+        const {name,data,first}=parts[index];
+        const [m,tr]=poses[index];
+        const hiddenInk=name.startsWith("noteInk")&&Number(name.slice(7))>=inkVisible;
         for(let i=0,k=first*6;i<data.length;i+=7,k+=6){
+          if(hiddenInk){output[k]=2;output[k+1]=2;output[k+2]=0;continue;}
           let x=data[i]/4096,y=data[i+1]/4096,z=data[i+2]/4096;
           if(name==="portrait"&&z>.055){
             // Move the authentic photo with the geometry. No substitute eyes or duplicate lips.
@@ -220,7 +307,15 @@ const mountTago3D=(()=>{
             const upper=(y-.406)/.028,eyeX=(Math.abs(x+.035)-.074)/.047;
             if(Math.abs(upper)<2&&Math.abs(eyeX)<2)y-=.50*lid*(y-.406)*Math.exp(-(eyeX*eyeX+upper*upper));
           }
-          const vx=m[0]*x+m[1]*y+m[2]*z+tr[0],vy=m[3]*x+m[4]*y+m[5]*z+tr[1],vz=m[6]*x+m[7]*y+m[8]*z+tr[2];
+          let vx=m[0]*x+m[1]*y+m[2]*z+tr[0],vy=m[3]*x+m[4]*y+m[5]*z+tr[1],vz=m[6]*x+m[7]*y+m[8]*z+tr[2];
+          if(name==="neck"){
+            // The lower neck stays with the torso; the upper skin follows the jaw.
+            const [hm,hp]=poses[partId.head];
+            const a=clamp((y+.035)/.145),k=a*a*(3-2*a);
+            vx=mix(vx,hm[0]*x+hm[1]*y+hm[2]*z+hp[0],k);
+            vy=mix(vy,hm[3]*x+hm[4]*y+hm[5]*z+hp[1],k);
+            vz=mix(vz,hm[6]*x+hm[7]*y+hm[8]*z+hp[2],k);
+          }
           const nz=(m[6]*data[i+3]+m[7]*data[i+4]+m[8]*data[i+5])/127;
           const norm=Math.max(.36,Math.hypot(data[i+3],data[i+4],data[i+5])/127);
           const nx=(m[0]*data[i+3]+m[1]*data[i+4]+m[2]*data[i+5])/127,ny=(m[3]*data[i+3]+m[4]*data[i+4]+m[5]*data[i+5])/127;

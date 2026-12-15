@@ -396,7 +396,7 @@
       photo.onerror=()=>{box.dataset.art="symbol";};
       photo.src="../proteccion-vegetal/imagenes/terapeutica.png";
     };
-    render.src="tagolab-tago-3d-respaldo.webp?v=3";
+    render.src="tagolab-tago-3d-respaldo.webp?v=4";
   }
   setArt();
   try{if(localStorage.getItem("tagolab-tago-guide-side")==="left")box.dataset.side="left";}catch{}

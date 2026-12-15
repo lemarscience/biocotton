@@ -3,7 +3,7 @@ For the facial projection, save the Terapéutica Vegetal cover as portada.png:
 https://lemarscience.github.io/proteccion-vegetal/imagenes/terapeutica.png
 Run from a directory containing site/; the Blender scene is saved beside it."""
 import bpy, math, gzip, json
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from math import pi
 from pathlib import Path
 out=Path.cwd()
@@ -32,6 +32,7 @@ def joint(name,loc,parent=None):
     nodes[name]=n
 joint("body",(0,0,1.09))
 joint("head",(0,-.005,2.14),"body")
+joint("neck",(0,-.005,2.14),"body")
 joint("portrait",(0,-.005,2.14),"head")
 joint("armR",(.31,0,1.99),"body")
 joint("foreR",(.49,-.045,1.64),"armR")
@@ -41,6 +42,7 @@ joint("foreL",(-.475,-.04,1.59),"armL")
 joint("handL",(-.28,-.30,1.49),"foreL")
 joint("book",(-.12,-.316,1.53),"body")
 joint("page",(-.112,-.408,1.535),"book")
+for i in range(10):joint("noteInk"+str(i),(-.12,-.316,1.53),"book")
 joint("legR",(.16,0,1.15))
 joint("legL",(-.16,0,1.15))
 
@@ -49,6 +51,12 @@ hexes={"skin":"bf866b","cheek":"c28670","nose":"bd7a61","crease":"9e5a44","ear":
 "lips":"9b5544","mouth":"442824","teeth":"ebe4d1","tongue":"ba695c","cap":"a08865","capBand":"b59b77","capBadge":"ae9370","leaf":"354634",
 "shirt":"d4b78b","seam":"b29871","vest":"47513e","vestDark":"353d30","vestBorder":"5e6852","zip":"c6b990","dark":"3d4532","pants":"595944","pocket":"686750","boots":"68513a","sole":"352d25","lace":"998467",
 "book":"5a3d2b","paper":"fff2cf","paperSide":"cdb88f","ink":"577165","pencil":"dbaa48","binding":"a48052","corrected":"7b4137","graph":"b9c3ac","cord":"8d392c"}
+hexes.update({"shirt":"b6a38a","seam":"98816a","collar":"c0ab91","cuff":"a68f75",
+ "vest":"394135","vestDark":"282f25","vestEdge":"66705d","vestPocket":"444c3b",
+ "pants":"5a5946","pantsPocket":"62624f","pantsEdge":"73725c",
+ "boots":"654e3e","sole":"3c362e","lace":"8d775e",
+ "foreSkin":"bc876c","finger":"be876d","nail":"c69582","neckSkin":"bc8d76"})
+
 mats={}
 def lin(n):return n/12.92 if n<=.04045 else ((n+.055)/1.055)**2.4
 for name,hex in hexes.items():
@@ -97,43 +105,172 @@ def lathe(name,rings,mat,node,segments=20):
     return finish(o,name,mat,node)
 def seam(name,a,b,r,mat,node):return capsule(name,a,b,r,mat,node,1)
 
-lathe("Camisa de campo",[(1.18,.245,.133,0),(1.22,.263,.155,0),(1.50,.253,.145,0),(1.82,.297,.155,0),(2.00,.326,.146,0),(2.09,.24,.113,0),(2.13,.12,.09,0)],"shirt","body")
-lathe("Chaleco de trabajo",[(1.17,.254,.15,-.005),(1.26,.272,.163,-.005),(1.57,.265,.16,-.006),(1.92,.321,.167,-.006),(2.023,.316,.153,-.002),(2.061,.264,.135,0)],"vest","body")
-ell("Cuello", (0,-.017,2.144),(.108,.101,.142),"skin","head")
+# Tailored garment surfaces, with varying cross-sections instead of stretched primitives.
+def surface(name,v,faces,mat,node,smooth=True):
+    me=bpy.data.meshes.new(name);me.from_pydata(v,[],faces);me.update()
+    ob=bpy.data.objects.new(name,me);bpy.context.collection.objects.link(ob)
+    return finish(ob,name,mat,node,smooth)
+
+def rings_to_mesh(name,rings,mat,node,smooth=True):
+    n=len(rings[0]);v=[tuple(p) for r in rings for p in r];faces=[tuple(reversed(range(n)))]
+    for j in range(len(rings)-1):
+        for i in range(n):
+            a=j*n+i;b=j*n+(i+1)%n
+            faces.append((a,b,b+n,a+n))
+    faces.append(tuple((len(rings)-1)*n+i for i in range(n)))
+    return surface(name,v,faces,mat,node,smooth)
+
+def profile(name,rows,mat,node,folds=0,sides=22):
+    # rows: height, lateral radius, depth radius, center x, center y.
+    rs=[]
+    for x,y in zip(rows,rows[1:]):
+        for j in range(2):
+            t=j/2
+            rs.append(tuple(a+(b-a)*t for a,b in zip(x,y)))
+    rs.append(rows[-1])
+    rings=[]
+    for z,rx,ry,cx,cy in rs:
+        ring=[]
+        for i in range(sides):
+            a=2*pi*i/sides
+            fold=folds*(.52*math.sin(4*a+13*z)+.31*math.sin(7*a-19*z)+.17*math.sin(2*a+35*z))
+            d=1+fold
+            ring.append((cx+rx*math.cos(a)*d,cy+ry*math.sin(a)*d,z))
+        rings.append(ring)
+    return rings_to_mesh(name,rings,mat,node)
+
+def cloth_tube(name,a,b,shape,mat,node,sides=18,folds=.05,flat=1):
+    a,b=Vector(a),Vector(b)
+    axis=(b-a).normalized()
+    u=axis.cross(Vector((0,-1,0))).normalized()
+    v=axis.cross(u).normalized()
+    rings=[]
+    for t,radius in shape:
+        center=a.lerp(b,t);ring=[]
+        for i in range(sides):
+            theta=2*pi*i/sides
+            f=1+folds*(.65*math.sin(4*theta+9*t)+.35*math.cos(7*theta-14*t))
+            ring.append(center+f*radius*(u*math.cos(theta)+v*math.sin(theta)*flat))
+        rings.append(ring)
+    return rings_to_mesh(name,rings,mat,node)
+
+def curve_mesh(name,points,r,mat,node,sides=7):
+    points=list(map(Vector,points));rings=[]
+    for i,p in enumerate(points):
+        axis=(points[min(len(points)-1,i+1)]-points[max(0,i-1)]).normalized()
+        ref=Vector((0,0,1)) if abs(axis.z)<.88 else Vector((1,0,0))
+        u=axis.cross(ref).normalized();v=axis.cross(u).normalized()
+        rings.append([p+r*(u*math.cos(2*pi*j/sides)+v*math.sin(2*pi*j/sides)) for j in range(sides)])
+    return rings_to_mesh(name,rings,mat,node)
+
+def tailored_panel(name,points,depth,mat,node,rounding=.009):
+    # Closed polygon in the front plane with real edge bevels.
+    ring1=[tuple(p) for p in points]
+    area=sum(a[0]*b[2]-b[0]*a[2] for a,b in zip(ring1,ring1[1:]+ring1[:1]))
+    if area<0:ring1.reverse()
+    ring2=[(x,y+depth,z) for x,y,z in ring1]
+    n=len(ring1);faces=[tuple(range(n)),tuple(reversed(range(n,2*n)))]
+    for i in range(n):
+        j=(i+1)%n;faces.append((i,i+n,j+n,j))
+    o=surface(name,ring1+ring2,faces,mat,node,False)
+    if rounding:
+        m=o.modifiers.new("Cantos de costura","BEVEL");m.width=rounding;m.segments=2
+        m=o.modifiers.new("Normales del panel","WEIGHTED_NORMAL")
+    return o
+
+# Chest narrows into the waist. A separate shirt placket sits in the vest opening.
+profile("Camisa entallada",[
+ (1.13,.220,.137,0,.015),(1.23,.235,.149,0,.008),(1.38,.246,.158,0,.003),
+ (1.53,.248,.153,0,.004),(1.73,.265,.155,0,.009),(1.91,.304,.147,0,.012),
+ (1.997,.292,.129,0,.011),(2.045,.242,.122,0,.007),(2.088,.153,.106,0,.002),(2.127,.110,.091,0,0),(2.144,.090,.078,0,.003)
+],"shirt","body",.033)
+profile("Chaleco de lona",[
+ (1.155,.225,.151,0,.008),(1.199,.238,.160,0,.006),(1.32,.247,.164,0,.004),
+ (1.47,.250,.164,0,.003),(1.66,.258,.164,0,.004),(1.81,.283,.168,0,.008),
+ (1.93,.310,.163,0,.011),(2.012,.294,.137,0,.011),(2.057,.212,.121,0,.013)
+],"vest","body",.030)
+# Panel represents the shirt triangle, with narrow stitched vest edges on both sides.
+tailored_panel("Abertura de camisa",[
+ (-.131,-.117,2.068),(-.076,-.147,1.980),(-.033,-.172,1.896),(0,-.176,1.864),
+ (.040,-.171,1.904),(.081,-.150,1.987),(.128,-.119,2.068),
+ (.064,-.108,2.132),(-.061,-.108,2.132)],.021,"shirt","body",.005)
 for q in (-1,1):
-    ell("Cuello de camisa",(.091*q,-.113,2.039),(.099,.025,.054),"shirt","body",rot=(0,q*.43,0))
-    box("Bolsillo de chaleco",(.145*q,-.151,1.82),(.155,.035,.156),"vestDark","body",.022,rot=(0,q*.065,0))
-    box("Solapa",(.145*q,-.177,1.879),(.164,.026,.049),"vestBorder","body",.013)
-    ell("Broche",(.145*q,-.195,1.871),(.012,.005,.012),"zip","body",8,6)
-    box("Bolsillo de cintura",(.16*q,-.133,1.30),(.128,.04,.094),"vestDark","body",.021,rot=(0,-q*.15,0))
-seam("Cierre", (0,-.17,1.24),(0,-.17,1.98),.012,"dark","body")
-box("Tirador del cierre",(0,-.188,1.83),(.031,.012,.05),"zip","body",.006)
-ell("Parche de hoja",(-.169,-.180,1.955),(.064,.013,.027),"capBadge","body")
-ell("Hoja bordada",(-.169,-.194,1.955),(.032,.008,.012),"leaf","body",rot=(0,-.42,0))
+    tailored_panel("Punta de cuello",[
+ (.015*q,-.148,2.041),(.079*q,-.114,2.145),(.137*q,-.112,2.097),(.095*q,-.159,1.989),(.043*q,-.173,2.011)
+ ],.014,"collar","body",.007)
+    curve_mesh("Vivo recortado del chaleco",[(.136*q,-.123,2.068),(.104*q,-.149,2.014),(.066*q,-.166,1.956),(.025*q,-.177,1.899)],.010,"vestDark","body")
+    curve_mesh("Costura longitudinal",[(.213*q,-.074,1.218),(.227*q,-.071,1.415),(.245*q,-.093,1.653),(.263*q,-.098,1.827),(.268*q,-.100,1.949)],.004,"vestEdge","body")
+    curve_mesh("Dobladillo curvo",[(.022*q,-.157,1.179),(.103*q,-.153,1.166),(.182*q,-.12,1.171),(.221*q,-.074,1.201)],.006,"vestDark","body")
+    # Functional pockets: fabric shapes with topstitched borders, not inflated boxes.
+    coords=[(.070*q,-.151,1.823),(.208*q,-.102,1.842),(.221*q,-.110,1.698),(.160*q,-.142,1.675),(.074*q,-.157,1.692)]
+    tailored_panel("Bolsillo de pecho",[(x,y-.012,z) for x,y,z in coords],.027,"vestPocket","body",.009)
+    tailored_panel("Solapa curva de pecho",[
+      (.068*q,-.175,1.856),(.208*q,-.126,1.873),(.214*q,-.132,1.814),
+      (.142*q,-.160,1.798),(.069*q,-.174,1.811)],.019,"vest","body",.010)
+    curve_mesh("Pespunte de solapa",[(.072*q,-.176,1.812),(.143*q,-.163,1.802),(.207*q,-.135,1.815)],.003,"vestEdge","body")
+    ell("Remache patinado",(.142*q,-.173,1.824),(.011,.008,.010),"zip","body",10,6)
+    coords2=[(.093*q,-.146,1.370),(.217*q,-.107,1.391),(.215*q,-.111,1.261),(.156*q,-.137,1.240),(.094*q,-.153,1.268)]
+    tailored_panel("Bolsillo de cintura",[(x,y-.012,z) for x,y,z in coords2],.023,"vestPocket","body",.010)
+    curve_mesh("Boca de bolsillo",[(.098*q,-.161,1.373),(.155*q,-.154,1.381),(.210*q,-.124,1.388)],.006,"vestDark","body")
+curve_mesh("Cierre con cinta",[(0,-.163,1.192),(0,-.170,1.45),(0,-.169,1.72),(0,-.176,1.894)],.011,"dark","body")
+curve_mesh("Dientes del cierre",[(0,-.175,1.218),(0,-.181,1.48),(0,-.179,1.72),(0,-.185,1.87)],.0027,"vestEdge","body")
+box("Tirador pequeño",(0,-.193,1.79),(.018,.010,.041),"zip","body",.005)
+for z,y in [(2.018,-.167),(1.956,-.176)]:
+    ell("Botón de camisa",(0,y,z),(.009,.006,.009),"seam","body",9,6)
+ell("Parche hoja discreto",(-.185,-.129,1.935),(.050,.009,.024),"capBadge","body",16,8,rot=(0,.19,-.30))
+ell("Hoja bordada",(-.185,-.141,1.935),(.026,.004,.010),"leaf","body",12,6,rot=(0,.51,-.30))
+
+profile("Cadera y asiento del pantalón",[
+ (1.025,.157,.107,0,.013),(1.07,.232,.139,0,.017),(1.15,.243,.153,0,.012),
+ (1.235,.239,.149,0,.010),(1.263,.223,.139,0,.006)
+],"pants","body",.025)
+curve_mesh("Bragueta cosida",[(.010,-.117,1.069),(.018,-.149,1.138),(.018,-.142,1.219)],.0036,"pantsEdge","body")
 for q,side,upper,elbow,wrist in [
     (1,"R",(.31,0,1.99),(.49,-.045,1.64),(.385,-.29,1.565)),
     (-1,"L",(-.31,0,1.99),(-.475,-.04,1.59),(-.28,-.30,1.49))]:
     arm,fore,hand,leg=["arm"+side,"fore"+side,"hand"+side,"leg"+side]
-    capsule("Manga",upper,elbow,.105,"shirt",arm)
-    ell("Codo de tela",elbow,(.094,.089,.10),"shirt",fore)
-    a,b=Vector(elbow),Vector(wrist);mid=a.lerp(b,.54); cuff=a.lerp(b,.61)
-    capsule("Manga arremangada",elbow,mid,.094,"shirt",fore)
-    capsule("Dobladillo",mid,cuff,.09,"seam",fore)
-    capsule("Antebrazo",a.lerp(b,.42),b,.062,"skin",fore)
-    ell("Mano",Vector(wrist)+Vector((-.05*q,-.02,-.015)),(.078,.051,.048),"skin",hand,14)
-    ell("Pulgar",Vector(wrist)+Vector((-.045*q,-.061,.015)),(.048,.026,.022),"cheek",hand,10,6,rot=(0,.38*q,0))
+    cloth_tube("Manga con caída natural",upper,elbow,[(-.24,.030),(-.17,.078),(-.05,.102),(.11,.113),(.26,.111),(.43,.100),(.57,.096),(.73,.087),(.88,.091),(1.04,.079),(1.18,.062)],"shirt",arm,20,.074,.94)
+    a,b=Vector(elbow),Vector(wrist)
+    cloth_tube("Manga doblada",elbow,wrist,[(-.13,.066),(-.07,.084),(.06,.089),(.21,.085),(.35,.083),(.49,.076),(.58,.071)],"shirt",fore,20,.071,.93)
+    cloth_tube("Puño enrollado y pespunte",elbow,wrist,[(.43,.071),(.475,.080),(.53,.082),(.58,.079),(.625,.072)],"cuff",fore,20,.044,.95)
+    cloth_tube("Antebrazo",elbow,wrist,[(.50,.056),(.57,.063),(.67,.061),(.77,.056),(.89,.048),(.98,.039),(1.07,.041)],"foreSkin",fore,20,.012,.98)
+    seam("Costura de manga",Vector(upper)+Vector((.060*q,-.073,-.057)),Vector(elbow)+Vector((.047*q,-.060,.054)),.0035,"seam",arm)
+    # The left fingers hook around the book; the right index and thumb pinch the pencil.
+    w=Vector(wrist)
+    ell("Palma y nudillos",w+Vector((-.051*q,-.017,-.011)),(.072,.047,.038),"foreSkin",hand,18,10,rot=(0,q*.21,-q*.06))
+    for i in range(4):
+        d=i-1.4;tipx= -.111-q*.006 if q>0 else .112-.003*i
+        a1=w+Vector((-.055*q,-.033+d*.015,-.004-i*.007))
+        a2=w+Vector((tipx,-.038+d*.015,-.003-i*.009))
+        a3=a2+Vector((-.010*q,-.014 if q>0 else -.025,-.006))
+        curve_mesh("Dedo curvado", [a1,a2,a3],.016-i*.0015,"foreSkin",hand,9)
+    a1=w+Vector((-.024*q,-.043,.009));a2=w+Vector((-.065*q,-.060,.020));a3=w+Vector((-.089*q,-.074,.012))
+    curve_mesh("Pulgar en oposición",[a1,a2,a3],.020,"finger",hand,10)
+    ell("Uña discreta",a3+Vector((0,-.003,.007)),(.015,.008,.006),"nail",hand,9,6)
+    # The cuff, calf, knee, thigh and seat have their own tailoring volumes.
+    profile("Pierna de pantalón de trabajo",[
+      (.180,.086,.083,.147*q,-.016),(.215,.097,.092,.151*q,-.014),(.291,.100,.095,.154*q,-.008),
+      (.380,.096,.095,.154*q,-.001),(.470,.095,.098,.152*q,.001),(.563,.103,.102,.154*q,.004),
+      (.667,.102,.108,.154*q,-.004),(.739,.107,.118,.154*q,-.012),(.821,.116,.118,.155*q,-.005),
+      (.933,.126,.125,.153*q,.008),(1.047,.134,.133,.142*q,.009),(1.151,.118,.123,.139*q,.015),
+      (1.202,.093,.096,.138*q,.015)
+    ],"pants",leg,.057,24)
+    curve_mesh("Costura exterior del pantalón",[(.233*q,-.021,.242),(.248*q,-.015,.44),(.255*q,-.014,.616),(.261*q,-.036,.781),(.271*q,-.024,.979)],.003,"pantsEdge",leg)
+    pocket=[(.193*q,-.115,.931),(.264*q,-.074,.944),(.275*q,-.078,.81),(.237*q,-.100,.788),(.194*q,-.125,.813)]
+    tailored_panel("Bolsillo cargo de perfil",pocket,.021,"pantsPocket",leg,.007)
+    curve_mesh("Costura de bolsillo cargo",[(.194*q,-.118,.931),(.23*q,-.104,.935),(.266*q,-.077,.940)],.0049,"pantsEdge",leg)
+    # Work boot: shaped instep, toe box, rubber welt and a tapered ankle.
+    cx=.151*q
+    profile("Suela y taco",[(.023,.082,.153,cx,-.082),(.040,.105,.175,cx,-.084),(.071,.106,.177,cx,-.083),(.088,.103,.174,cx,-.080)],"sole",leg,.019,22)
+    profile("Borcego de cuero",[
+      (.085,.099,.170,cx,-.078),(.110,.102,.170,cx,-.078),(.142,.097,.145,cx,-.064),
+      (.171,.090,.114,cx,-.044),(.198,.081,.098,cx,-.020),(.221,.077,.083,cx,-.009),(.251,.070,.071,cx,-.006)
+    ],"boots",leg,.029,22)
+    curve_mesh("Virón alrededor de la puntera",[(cx-.083,-.158,.093),(cx-.063,-.222,.097),(cx,-.245,.098),(cx+.062,-.224,.097),(cx+.081,-.165,.094)],.0053,"lace",leg)
     for i in range(3):
-        ell("Dedo",Vector(wrist)+Vector((-.098*q,-.022+i*.021,-.024)),(.037,.013,.021),"skin",hand,8,5)
-    lathe("Pantalón",[(.18,.093,.09,-.01),(.30,.106,.102,-.004),(.50,.112,.104,.006),(.68,.111,.112,0),(.92,.135,.130,.005),(1.13,.149,.143,0),(1.24,.126,.127,0)],"pants",leg)
-    # Offset the procedural trouser mesh, whose profiles are centered.
-    o=parts[-1][0];o.location.x+=.151*q
-    box("Bolsillo cargo",(.212*q,-.099,.84),(.145,.049,.17),"pocket",leg,.022,rot=(0,.13*q,0))
-    box("Costura cargo",(.213*q,-.128,.916),(.141,.022,.033),"seam",leg,.008,rot=(0,.13*q,0))
-    box("Suela",(.149*q,-.08,.062),(.218,.335,.096),"sole",leg,.037,rot=(0,0,q*.06))
-    ell("Borcego",(.149*q,-.093,.123),(.109,.173,.089),"boots",leg,16)
-    ell("Caña de borcego",(.149*q,-.006,.183),(.095,.103,.116),"boots",leg)
-    for i in range(2):
-        box("Cordones",(.149*q,-.149+i*.032,.195+i*.015),(.092,.013,.014),"lace",leg,.005)
+        z=.159+.020*i;y=-.181+.018*i
+        curve_mesh("Cordones cruzados",[(cx-.038,y,z),(cx-.013,y-.006,z+.006),(cx+.025,y-.011,z+.011)],.0039,"lace",leg)
+
 # A field notebook with cross-sectioned page edges, hand ruling, and a movable upper leaf.
 for q in (-1,1):
     rot=(.28,q*.14,0)
@@ -160,14 +297,55 @@ for k in range(3):
     z=1.465+.060*k
     ell("Punto de costura en lomo",(-.112,-.433+.006*k,z),(.019,.008,.006),"book","book",9,6)
 seam("Marcador de tela",(-.112,-.426,1.439),(-.086,-.431,1.393),.008,"cord","book")
-tip=(.037,-.451,1.640)
-capsule("Cuerpo de lápiz (.12)",(.345,-.352,1.54),(.071,-.441,1.628),.011,"pencil","handR")
-capsule("Madera del lápiz",(.083,-.438,1.625),tip,.007,"binding","handR")
-capsule("Mina de grafito",(.049,-.448,1.638),(.028,-.454,1.644),.004,"dark","handR")
-capsule("Férula de lápiz",(.327,-.358,1.547),(.350,-.350,1.539),.012,"zip","handR")
-ell("Goma de borrar",(.354,-.348,1.537),(.015,.011,.010),"corrected","handR",10,6)
+# Center the notebook on the supporting palm; open it upward toward Tago,
+# and mark exact page and pencil coordinates for the browser writing rig.
+page_surface=next(o for o,j,m in parts if o.name.startswith("Hoja superior") and j=="page")
+bpy.context.view_layer.update()
+paper=page_surface.matrix_world.copy()
+def atpaper(x,z,y=-.006):return paper@Vector((x,y,z))
+ink_points=[(-.054,-.060),(-.046,-.050),(-.040,-.061),(-.032,-.050),(-.026,-.060),
+            (-.017,-.050),(-.010,-.061),(-.003,-.053),(.005,-.061),(.014,-.051),(.024,-.059)]
+for i,(a,b) in enumerate(zip(ink_points,ink_points[1:])):
+    seam("Trazo nuevo en la libreta",atpaper(*a),atpaper(*b),.0019,"ink","noteInk"+str(i))
 
-ell("Cuello", (0,-.006,2.153),(.112,.113,.141),"skin","head",20,12)
+oldBook=Vector(nodes["book"]["world"])
+newBook=Vector((-.057,-.305,1.567))
+tilt=Matrix.Rotation(-.94,4,"X")
+move=Matrix.Translation(newBook)@tilt@Matrix.Translation(-oldBook)
+bpy.context.view_layer.update()
+bookparts={"book","page"}|{"noteInk"+str(i) for i in range(10)}
+worlds={o.name:move@o.matrix_world.copy() for o,node,mat in parts if node in bookparts}
+nodes["book"]["world"]=list(newBook)
+nodes["book"].location=newBook-Vector(nodes["body"]["world"])
+piv=move@Vector(nodes["page"]["world"])
+nodes["page"]["world"]=list(piv);nodes["page"].location=piv-newBook
+for i in range(10):
+    n=nodes["noteInk"+str(i)];n["world"]=list(newBook);n.location=(0,0,0)
+bpy.context.view_layer.update()
+for o,node,mat in parts:
+    if node in bookparts:o.matrix_world=worlds[o.name]
+bpy.context.view_layer.update()
+def browser(v):return [v.x,v.z,-v.y]
+ink_track=[browser(move@atpaper(*xy)-newBook) for xy in ink_points]
+
+tip=Vector((.134,-.407,1.604));tail=Vector((.356,-.347,1.540))
+shaft=(tail-tip).normalized()
+capsule("Cuerpo del lápiz corto",tip+shaft*.036,tail-shaft*.018,.009,"pencil","handR")
+capsule("Madera del lápiz",tip+shaft*.009,tip+shaft*.041,.0055,"binding","handR")
+capsule("Mina visible",tip-shaft*.002,tip+shaft*.017,.0025,"dark","handR")
+capsule("Férula",tail-shaft*.036,tail-shaft*.013,.010,"zip","handR")
+ell("Goma de borrar",tail-shaft*.008,(.011,.009,.010),"corrected","handR",10,6)
+pen_tip=browser(tip-Vector(nodes["handR"]["world"]))
+pen_dir=browser(-shaft)
+
+# Overlap extends behind the cheeks, so the photographed jaw sits in front of the throat
+# rather than ending against a narrow peg. Collar hides the bottom of the profile.
+profile("Cuello bajo la barba y dentro de la camisa",[
+ (2.041,.118,.090,0,.010),(2.091,.107,.091,0,.008),(2.135,.092,.090,.002,.002),
+ (2.173,.085,.093,.003,-.008),(2.205,.087,.098,.004,-.021),
+ (2.234,.092,.105,.005,-.033),(2.260,.088,.105,.007,-.038),
+ (2.288,.074,.082,.005,-.041)
+],"neckSkin","neck",.008,26)
 # Frontal UV island: the scanlines follow the real outline (hat, ears, cheeks, chin).
 # The original photo is loaded into Blender and sewn to a curved surface, rather than
 # projecting colors onto unrelated prefab eyes/nose geometry.
@@ -270,13 +448,44 @@ for name, opening, width in [("Habla abierta",.030,1.0),("Vocal redonda",.020,.7
         key.data[i].co.x+=(v.co.x+.021)*(width-1)*w
 
 palette=list(hexes.values());color_lookup={h:i for i,h in enumerate(palette)}
-def sample_index(mat,face_id=None):
-    if face_id is None:return color_lookup[hexes[mat]]
-    c=portrait_colors[face_id]
+def thread_tone(mat,point):
+    h=hexes[mat];base=[int(h[i:i+2],16)/255 for i in (0,2,4)]
+    x,y,z=point
+    if mat=="neckSkin":
+        t=max(0,min(1,(z-2.13)/.16))
+        photo=fetchpixel(*warp(397+x*393,732-t*43))
+        amount=min(.42,max(0,(-y+.06)/.18)*.39)
+        shade=1-.095*math.exp(-((z-2.236)/.032)**2)
+        return tuple((a*(1-amount)+b*amount)*shade for a,b in zip(base,photo))
+    if mat not in {"shirt","cuff","collar","vest","vestDark","vestPocket","pants","pantsPocket","boots","foreSkin","finger"}:return tuple(base)
+    strength=.058 if mat in {"foreSkin","finger"} else .117 if mat=="boots" else .091
+    tones=(.57*math.sin(x*17+z*23+y*7)+.26*math.cos(y*40-z*38)+.17*math.sin(z*79+x*43))
+    # No broad color banding: only local mottling plus subtle cloth wear at the knees.
+    worn=.018*math.exp(-((z-.66)/.24)**2)*max(0,-y/.15) if mat in {"pants","pantsPocket"} else 0
+    return tuple(max(0,min(1,c*(1+strength*tones)+worn)) for c in base)
+
+def sample_index(mat,face_id=None,point=None):
+    if face_id is None and point is None:return color_lookup[hexes[mat]]
+    c=portrait_colors[face_id] if face_id is not None else thread_tone(mat,point)
     h="".join(f"{min(255,round(k*85)*3):02x}" for k in c)
     if h not in color_lookup:
         color_lookup[h]=len(palette);palette.append(h)
     return color_lookup[h]
+
+# Keep the editable Blender materials consistent with vertex tint used in the live render.
+bpy.context.view_layer.update()
+for obj,node,mat in parts:
+    if node in {"head","portrait","book","page"} or mat not in {"shirt","cuff","collar","vest","vestDark","vestPocket","pants","pantsPocket","boots","foreSkin","finger","neckSkin"}:continue
+    attr=obj.data.color_attributes.new(name="Tela y cuero · color de superficie",type="FLOAT_COLOR",domain="POINT")
+    obj.data.color_attributes.active_color=attr
+    for vertex,col in zip(obj.data.vertices,attr.data):
+        col.color=(*map(lin,thread_tone(mat,obj.matrix_world@vertex.co)),1)
+    m=mats[mat].copy();m.use_nodes=True
+    tree=m.node_tree;vertex=tree.nodes.new("ShaderNodeVertexColor");vertex.layer_name=attr.name
+    shader=tree.nodes.get("Principled BSDF")
+    tree.links.new(vertex.outputs["Color"],shader.inputs["Base Color"])
+    shader.inputs["Roughness"].default_value=.85 if mat!="boots" else .66
+    obj.data.materials[0]=m
 
 bpy.context.view_layer.update()
 dg=bpy.context.evaluated_depsgraph_get()
@@ -296,13 +505,13 @@ for o,node,mat in parts:
             pos=absolute-center
             try:n=(normalmat@mesh.corner_normals[loop].vector).normalized()
             except AttributeError:n=(normalmat@(mesh.vertices[mesh.loops[loop].vertex_index].normal if mesh.polygons[tri.polygon_index].use_smooth else tri.normal)).normalized()
-            key=(*[round(float(k)*4096) for k in (pos.x,pos.z,-pos.y)],*[round(float(k)*127) for k in (n.x,n.z,-n.y)],sample_index(mat,mesh.loops[loop].vertex_index if node=="portrait" else None))
+            key=(*[round(float(k)*4096) for k in (pos.x,pos.z,-pos.y)],*[round(float(k)*127) for k in (n.x,n.z,-n.y)],sample_index(mat,mesh.loops[loop].vertex_index if node=="portrait" else None,absolute if node not in {"head","portrait","book","page"} else None))
             if key not in lookup:
                 lookup[key]=len(verts)//7;verts.extend(key)
             ids.append(lookup[key])
         faces.extend(ids)
     obj.to_mesh_clear()
-data={"palette":palette,"parts":[]}
+data={"palette":palette,"parts":[],"writing":{"track":ink_track,"tip":pen_tip,"direction":pen_dir}}
 order=list(nodes)
 for name,pivot in nodes.items():
     v=pivot.location
