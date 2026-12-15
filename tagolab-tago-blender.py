@@ -31,18 +31,22 @@ def joint(name,loc,parent=None):
     n.location=Vector(loc)-(Vector(n.parent["world"]) if n.parent else Vector())
     nodes[name]=n
 joint("body",(0,0,1.09))
-joint("head",(0,-.005,2.14),"body")
-joint("neck",(0,-.005,2.14),"body")
-joint("portrait",(0,-.005,2.14),"head")
+HEAD_DROP=.068
+joint("head",(0,-.005,2.14-HEAD_DROP),"body")
+joint("neck",(0,-.005,2.14-HEAD_DROP),"body")
+joint("portrait",(0,-.005,2.14-HEAD_DROP),"head")
 joint("armR",(.31,0,1.99),"body")
 joint("foreR",(.49,-.045,1.64),"armR")
 joint("handR",(.385,-.29,1.565),"foreR")
 joint("armL",(-.31,0,1.99),"body")
 joint("foreL",(-.475,-.04,1.59),"armL")
 joint("handL",(-.28,-.30,1.49),"foreL")
-joint("book",(-.12,-.316,1.53),"body")
-joint("page",(-.112,-.408,1.535),"book")
-for i in range(10):joint("noteInk"+str(i),(-.12,-.316,1.53),"book")
+book_pivot=Vector((-.104,-.361,1.563))
+book_basis=Matrix.Rotation(-.83,3,"X")@Matrix.Rotation(-.10,3,"Y")
+def paper_world(x,y,z):return book_pivot+book_basis@Vector((x,y,z))
+joint("book",book_pivot,"body")
+joint("page",paper_world(-.124,-.002,0),"book")
+for i in range(10):joint("noteInk"+str(i),book_pivot,"book")
 joint("legR",(.16,0,1.15))
 joint("legL",(-.16,0,1.15))
 
@@ -271,63 +275,37 @@ for q,side,upper,elbow,wrist in [
         z=.159+.020*i;y=-.181+.018*i
         curve_mesh("Cordones cruzados",[(cx-.038,y,z),(cx-.013,y-.006,z+.006),(cx+.025,y-.011,z+.011)],.0039,"lace",leg)
 
-# A field notebook with cross-sectioned page edges, hand ruling, and a movable upper leaf.
-for q in (-1,1):
-    rot=(.28,q*.14,0)
-    center=-.112+.117*q
-    box("Tapa de cuero satinado",(center,-.366,1.517),(.237,.045,.226),"book","book",.018,rot)
-    box("Bloque de hojas",(center,-.394,1.530),(.219,.036,.209),"paperSide","book",.012,rot)
-    for k in range(4):
-        box("Borde de hoja",(center,-.405+k*.004,1.432+k*.002),(.200,.007,.005),"paper" if k%2 else "binding","book",.001,rot)
-    pageNode="page" if q==1 else "book"
-    box("Hoja superior de la libreta",(center,-.418,1.534),(.211,.008,.203),"paper",pageNode,.004,rot)
-    for k in range(5):
-        z=1.593-k*.030
-        box("Renglón de campo",(center,-.435+.008*(2-k),z),(.175,.003,.0035),"graph",pageNode,0,rot)
-        if q<0 and k<4:
-            offset=.015+(k%2)*.017
-            box("Anotación con lápiz",(center-offset,-.436+.008*(2-k),z+.004),(.104+offset/2,.004,.005),"ink",pageNode,0,rot)
-    if q<0:
-        box("Título de la página",(center,-.415,1.624),(.118,.004,.009),"corrected","book",0,rot)
-    else:
-        for k,h in enumerate((.028,.049,.061,.042)):
-            box("Mini gráfico de campo",(center-.059+k*.031,-.443,1.497+h/2),(.015,.004,h),"ink","page",.001,rot)
-seam("Lomo cosido",(-.112,-.397,1.423),(-.112,-.439,1.631),.015,"binding","book")
+# One compact field pad, with stepped page edges, realistic side rings and pencil marks.
+def padpiece(name,xyz,size,mat,pivot="book",bevel=.006):
+    return box(name,paper_world(*xyz),size,mat,pivot,bevel,book_basis.to_euler())
+padpiece("Tapa posterior de lona",(-.002,.018,-.003),(.299,.025,.267),"book",bevel=.012)
+padpiece("Costilla de la cubierta",(-.128,.009,0),(.027,.030,.261),"binding",bevel=.005)
+padpiece("Cantos de papel marfil",(.009,.004,0),(.263,.023,.239),"paperSide",bevel=.007)
+for i in range(3):
+    y=.002+i*.004
+    padpiece("Capas del papel",(.010,y,-.120),(.246,.0024,.004),"paper",bevel=.001)
+padpiece("Hoja activa",(.009,-.010,0),(.252,.0045,.233),"paper","page",.003)
+padpiece("Renglón de fecha",(.001,-.013,.083),(.162,.0015,.003),"corrected","page",.0004)
+padpiece("Margen rojo",(-.069,-.013,-.007),(.0018,.0013,.179),"corrected","page",.0002)
+for k in range(6):
+    z=.060-.024*k
+    padpiece("Hoja rayada",(.013,-.013,z),(.216,.0017,.002),"graph","page",.0003)
 for k in range(3):
-    z=1.465+.060*k
-    ell("Punto de costura en lomo",(-.112,-.433+.006*k,z),(.019,.008,.006),"book","book",9,6)
-seam("Marcador de tela",(-.112,-.426,1.439),(-.086,-.431,1.393),.008,"cord","book")
-# Center the notebook on the supporting palm; open it upward toward Tago,
-# and mark exact page and pencil coordinates for the browser writing rig.
-page_surface=next(o for o,j,m in parts if o.name.startswith("Hoja superior") and j=="page")
-bpy.context.view_layer.update()
-paper=page_surface.matrix_world.copy()
-def atpaper(x,z,y=-.006):return paper@Vector((x,y,z))
-ink_points=[(-.054,-.060),(-.046,-.050),(-.040,-.061),(-.032,-.050),(-.026,-.060),
-            (-.017,-.050),(-.010,-.061),(-.003,-.053),(.005,-.061),(.014,-.051),(.024,-.059)]
+    z=.063-k*.023
+    padpiece("Nota previa",(.003+(k%2)*.014,-.015,z),(.091+(k%2)*.019,.0028,.0033),"ink","page",.0008)
+for k in range(5):
+    z=.086-k*.043
+    points=[paper_world(-.119+.013*math.cos(t*pi/9),.002+.015*math.sin(t*pi/9),z) for t in range(18)]
+    curve_mesh("Espiral del cuaderno",points+points[:1],.0026,"zip","book",7)
+curve_mesh("Marcador angosto",[paper_world(.089,.017,-.111),paper_world(.092,.021,-.136),paper_world(.086,.016,-.153)],.004,"cord","book",8)
+ink_points=[(-.052,-.035),(-.043,-.027),(-.035,-.037),(-.026,-.027),(-.020,-.037),
+            (-.010,-.028),(-.003,-.038),(.006,-.029),(.015,-.038),(.027,-.028),(.035,-.036)]
+def atpaper(x,z,y=-.016):return paper_world(x,y,z)
 for i,(a,b) in enumerate(zip(ink_points,ink_points[1:])):
-    seam("Trazo nuevo en la libreta",atpaper(*a),atpaper(*b),.0019,"ink","noteInk"+str(i))
-
-oldBook=Vector(nodes["book"]["world"])
-newBook=Vector((-.057,-.305,1.567))
-tilt=Matrix.Rotation(-.94,4,"X")
-move=Matrix.Translation(newBook)@tilt@Matrix.Translation(-oldBook)
-bpy.context.view_layer.update()
-bookparts={"book","page"}|{"noteInk"+str(i) for i in range(10)}
-worlds={o.name:move@o.matrix_world.copy() for o,node,mat in parts if node in bookparts}
-nodes["book"]["world"]=list(newBook)
-nodes["book"].location=newBook-Vector(nodes["body"]["world"])
-piv=move@Vector(nodes["page"]["world"])
-nodes["page"]["world"]=list(piv);nodes["page"].location=piv-newBook
-for i in range(10):
-    n=nodes["noteInk"+str(i)];n["world"]=list(newBook);n.location=(0,0,0)
-bpy.context.view_layer.update()
-for o,node,mat in parts:
-    if node in bookparts:o.matrix_world=worlds[o.name]
-bpy.context.view_layer.update()
+    seam("Trazo de lápiz",atpaper(*a),atpaper(*b),.0019,"ink","noteInk"+str(i))
 def browser(v):return [v.x,v.z,-v.y]
-ink_track=[browser(move@atpaper(*xy)-newBook) for xy in ink_points]
-
+ink_track=[browser(atpaper(*xy)-book_pivot) for xy in ink_points]
+left_grip=browser(paper_world(-.105,.029,-.096)-book_pivot)
 tip=Vector((.134,-.407,1.604));tail=Vector((.356,-.347,1.540))
 shaft=(tail-tip).normalized()
 capsule("Cuerpo del lápiz corto",tip+shaft*.036,tail-shaft*.018,.009,"pencil","handR")
@@ -340,12 +318,13 @@ pen_dir=browser(-shaft)
 
 # Overlap extends behind the cheeks, so the photographed jaw sits in front of the throat
 # rather than ending against a narrow peg. Collar hides the bottom of the profile.
-profile("Cuello bajo la barba y dentro de la camisa",[
+neck_profile=[
  (2.041,.118,.090,0,.010),(2.091,.107,.091,0,.008),(2.135,.092,.090,.002,.002),
  (2.173,.085,.093,.003,-.008),(2.205,.087,.098,.004,-.021),
  (2.234,.092,.105,.005,-.033),(2.260,.088,.105,.007,-.038),
  (2.288,.074,.082,.005,-.041)
-],"neckSkin","neck",.008,26)
+]
+profile("Cuello corto bajo la mandíbula",[(z-HEAD_DROP*max(0,min(1,(z-2.092)/.184)),rx,ry,cx,cy) for z,rx,ry,cx,cy in neck_profile],"neckSkin","neck",.008,26)
 # Frontal UV island: the scanlines follow the real outline (hat, ears, cheeks, chin).
 # The original photo is loaded into Blender and sewn to a curved surface, rather than
 # projecting colors onto unrelated prefab eyes/nose geometry.
@@ -387,7 +366,7 @@ for j in range(front_rows):
         ux=left+(u+1)*(right-left)*.5
         px,py=warp(ux,v)
         x=(ux-335)*pxstep
-        z=2.817-(v-76)*.000946
+        z=2.817-(v-76)*.000946-HEAD_DROP
         arc=math.cos(th)
         # Cheeks, bridge, nose tip and visor give the photograph genuine depth and parallax.
         if front:
@@ -441,7 +420,7 @@ face.shape_key_add(name="Reposo")
 for name, opening, width in [("Habla abierta",.030,1.0),("Vocal redonda",.020,.79),("Vocal extendida",.018,1.12)]:
     key=face.shape_key_add(name=name)
     for i,v in enumerate(mesh.vertices):
-        ux=(v.co.x/pxstep)+335;vy=76+(2.817-v.co.z)/.000946
+        ux=(v.co.x/pxstep)+335;vy=76+(2.817-HEAD_DROP-v.co.z)/.000946
         if i%cols>along:continue
         w=gauss(ux,vy,313,552,90,47)
         key.data[i].co.z-=opening*w
@@ -452,10 +431,10 @@ def thread_tone(mat,point):
     h=hexes[mat];base=[int(h[i:i+2],16)/255 for i in (0,2,4)]
     x,y,z=point
     if mat=="neckSkin":
-        t=max(0,min(1,(z-2.13)/.16))
+        t=max(0,min(1,(z-2.108)/.115))
         photo=fetchpixel(*warp(397+x*393,732-t*43))
         amount=min(.42,max(0,(-y+.06)/.18)*.39)
-        shade=1-.095*math.exp(-((z-2.236)/.032)**2)
+        shade=1-.095*math.exp(-((z-2.180)/.027)**2)
         return tuple((a*(1-amount)+b*amount)*shade for a,b in zip(base,photo))
     if mat not in {"shirt","cuff","collar","vest","vestDark","vestPocket","pants","pantsPocket","boots","foreSkin","finger"}:return tuple(base)
     strength=.058 if mat in {"foreSkin","finger"} else .117 if mat=="boots" else .091
@@ -511,7 +490,7 @@ for o,node,mat in parts:
             ids.append(lookup[key])
         faces.extend(ids)
     obj.to_mesh_clear()
-data={"palette":palette,"parts":[],"writing":{"track":ink_track,"tip":pen_tip,"direction":pen_dir}}
+data={"palette":palette,"parts":[],"writing":{"track":ink_track,"tip":pen_tip,"direction":pen_dir,"grip":left_grip}}
 order=list(nodes)
 for name,pivot in nodes.items():
     v=pivot.location

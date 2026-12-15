@@ -4,7 +4,7 @@
 const mountTago3D=(()=>{
   let modelPromise;
   async function model(){
-    const r=await fetch("tagolab-tago-figura.bin?v=4");
+    const r=await fetch("tagolab-tago-figura.bin?v=5");
     if(!r.ok)throw new Error("Modelo no disponible");
     const decoded=r.body.pipeThrough(new DecompressionStream("gzip"));
     const src=await new Response(decoded).json();
@@ -215,7 +215,7 @@ const mountTago3D=(()=>{
         const dtGaze=1-Math.exp(-7*dt);
         // Soften near the fixed portrait: no snapping to edge directions or aggressive profile angles.
         const dx=cursor?(cursor.x-(bounds.left+bounds.width*.5))/Math.max(innerWidth,320):0;
-        const dy=cursor?(cursor.y-(bounds.top+bounds.height*.18))/Math.max(innerHeight,320):0;
+        const dy=cursor?(cursor.y-(bounds.top+bounds.height*.20))/Math.max(innerHeight,320):0;
         gazeYaw=mix(gazeYaw,.35*Math.tanh(dx*1.25),dtGaze);
         gazePitch=mix(gazePitch,.24*Math.tanh(dy*1.25),dtGaze);
         gazeWeight=mix(gazeWeight,cursor?1:0,dtGaze);
@@ -269,6 +269,14 @@ const mountTago3D=(()=>{
         const m=mul(pm,rm),tr=plus(pt,vec(pm,pos));
         poses[index]=[m,tr];
       }
+      if(writing?.grip){
+        const [cm,cp]=poses[partId.book], left=poses[partId.handL];
+        const pad=plus(cp,vec(cm,writing.grip));
+        const palm=vec(left[0],[.056,-.016,.024]);
+        const rest=sub(pad,palm);
+        const weight=1-.18*Math.max(stretch,cheer);
+        reach(poses[partId.armL],poses[partId.foreL],left,lerp3(left[1],rest,weight));
+      }
       if(writing&&drive>.025&&!paused){
         const settle=clamp((time-writingStart-.28)/3.10);
         const steps=writing.track.length-1;
@@ -311,7 +319,7 @@ const mountTago3D=(()=>{
           if(name==="neck"){
             // The lower neck stays with the torso; the upper skin follows the jaw.
             const [hm,hp]=poses[partId.head];
-            const a=clamp((y+.035)/.145),k=a*a*(3-2*a);
+            const a=clamp((y-.053)/.075),k=a*a*(3-2*a);
             vx=mix(vx,hm[0]*x+hm[1]*y+hm[2]*z+hp[0],k);
             vy=mix(vy,hm[3]*x+hm[4]*y+hm[5]*z+hp[1],k);
             vz=mix(vz,hm[6]*x+hm[7]*y+hm[8]*z+hp[2],k);
