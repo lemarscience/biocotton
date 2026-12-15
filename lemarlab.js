@@ -1334,9 +1334,9 @@ function analysisScript(response, batch, preview = false) {
     "Observaciones preparadas sin resultado válido"=nrow(tabla)-n_analizado,
     "Filas originales representadas en los resultados"=n_registros_analizados,
     "n analizado (observaciones con resultado válido)"=n_analizado,
-    "Unidades experimentales analizadas"=length(unique(claves_analizadas))
-    ${transformation ? `, "Ceros en la respuesta cargada (escala original)"=sum(respuesta==0,na.rm=TRUE),
-    "Ceros en las observaciones analizadas antes de transformar"=n_ceros_analizados` : ""}
+    "Unidades experimentales analizadas"=length(unique(claves_analizadas)),
+    "Ceros en la respuesta cargada (escala original)"=sum(respuesta==0,na.rm=TRUE),
+    "${transformation ? "Ceros en las observaciones analizadas antes de transformar" : "Ceros en las observaciones analizadas (escala original)"}"=n_ceros_analizados
   )
   nivel_auditoria <- paste(variable,"· Auditoría de datos")
   cat("\\n",nivel_auditoria,"\\n",sep="")
@@ -1467,16 +1467,22 @@ let submuestrasTimer, submuestrasVersion=0, submuestrasCache=null;
 function scheduleSubsampleReview() {
   clearTimeout(submuestrasTimer);
   const version=++submuestrasVersion, out=get("subsamples-review");
-  const [y,a,b]=["response","treatment","block"].map(id=>Number(get(id).value));
+  const [y,a,b,f,estrato]=["response","treatment","block","factor","stratum"].map(id=>Number(get(id).value));
+  const metodo=get("method").value;
+  const necesitaSegundo=["factorial","split","repeated"].includes(metodo);
+  const filtros=[a,...(b?[b]:[]),...(necesitaSegundo?[f]:[]),...(estrato?[estrato]:[])];
+  const columnas=[y,...filtros];
   const valid=i=>Number.isInteger(i)&&i>0&&i<=tableColumns.length;
   out.hidden=true;
-  if(!currentTable||taskBusy||sheetEdits.size||!valid(y)||!valid(a)||(b&&!valid(b))||
-     new Set([y,a,...(b?[b]:[])]).size!==(b?3:2))return;
-  const key=JSON.stringify([tableRevision,y,a,b]);
+  if(!currentTable||taskBusy||sheetEdits.size||!columnas.every(valid)||new Set(columnas).size!==columnas.length)return;
+  const key=JSON.stringify([tableRevision,metodo,...columnas]);
   const show=([cells,maxN])=>{
     if(version!==submuestrasVersion||cells<1)return;
-    const fmt=n=>unitCountFormat.format(n), group=b?"tratamiento × bloque":"tratamiento";
-    out.textContent=`Hay más de una fila con respuesta válida en ${fmt(cells)} ${cells===1?"grupo":"grupos"} por ${group} (hasta ${fmt(maxN)} filas por grupo). Pueden ser réplicas independientes o submuestras. Revisá la Unidad experimental; activá «Promediar las submuestras» solo si las filas pertenecen a la misma unidad de asignación del tratamiento.`;
+    const fmt=n=>unitCountFormat.format(n);
+    const partes=["tratamiento",...(b?["bloque"]:[]),
+      ...(necesitaSegundo?[(metodo==="repeated"?"momento":"factor B")+" «"+tableColumns[f-1]+"»"]:[])];
+    const grupo=partes.join(" × ")+(estrato?" dentro de cada nivel de «"+tableColumns[estrato-1]+"»":"");
+    out.textContent=`Hay más de una fila con respuesta válida en ${fmt(cells)} ${cells===1?"celda":"celdas"} de ${grupo} (hasta ${fmt(maxN)} filas por celda). Pueden ser réplicas independientes o submuestras. Revisá la Unidad experimental; activá «Promediar las submuestras» solo para mediciones de la misma unidad y, si corresponde, del mismo momento o subparcela.`;
     out.hidden=false;
   };
   if(submuestrasCache?.key===key){show(submuestrasCache.counts);return;}
@@ -1488,10 +1494,10 @@ function scheduleSubsampleReview() {
         ${responseValidationR}
         y <- validar_respuesta(datos[[${y}]],names(datos)[${y}])
         grupo <- function(x) { z <- as.character(x); z[validar_blancos(z)] <- NA_character_; as.integer(factor(z)) }
-        a <- grupo(datos[[${a}]])
-        b <- ${b?`grupo(datos[[${b}]])`:"rep(1L,length(y))"}
-        ok <- is.finite(y) & !is.na(a) & !is.na(b)
-        conteos <- table(paste(a[ok],b[ok],sep=":"))
+        factores <- lapply(c(${filtros.join(",")}),function(i) grupo(datos[[i]]))
+        ok <- Reduce(function(prev,x) prev & !is.na(x),factores,init=is.finite(y))
+        celdas <- do.call(paste,c(lapply(factores,function(x) x[ok]),list(sep=":")))
+        conteos <- table(celdas)
         c(sum(conteos>1L),max(c(0L,conteos)))
       })`);
       let counts;
