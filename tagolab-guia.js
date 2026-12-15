@@ -79,6 +79,7 @@
 
   const actorMarkup=`<span class="tago-actor-scene" aria-hidden="true">
     <span class="tago-actor">
+      <span class="tago-actor-render"><span class="tago-render-idle"></span><span class="tago-render-writing"></span><span class="tago-render-cheer"></span><span class="tago-render-think"></span></span>
 <svg class="tago-actor-body" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 224" aria-hidden="true" focusable="false">
 <defs><linearGradient id="tago-rig-vest" x2="1" y2=".3"><stop stop-color="#4f593a"/><stop offset=".47" stop-color="#76805a"/><stop offset="1" stop-color="#465135"/></linearGradient><linearGradient id="tago-rig-shirt" x2="1" y2=".1"><stop stop-color="#a78c5c"/><stop offset=".54" stop-color="#ddc396"/><stop offset="1" stop-color="#a4895c"/></linearGradient><linearGradient id="tago-rig-pants" x2="1" y2="1"><stop stop-color="#586044"/><stop offset="1" stop-color="#30382c"/></linearGradient><linearGradient id="tago-rig-skin" x2=".8" y2="1"><stop stop-color="#d49c73"/><stop offset="1" stop-color="#a96d50"/></linearGradient></defs>
 <ellipse class="tago-rig-shadow" cx="70" cy="218" rx="47" ry="4.3" fill="#122820" fill-opacity=".19"/>
@@ -100,6 +101,7 @@
     <div class="tago-guide-balloon" id="tago-guide-panel" hidden>
     <section class="tago-guide-card" aria-labelledby="tago-guide-title">
       <header class="tago-guide-header"><div class="tago-guide-headcopy"><h2 id="tago-guide-title">Tago</h2><p>Tu guía de análisis</p></div>
+        <button type="button" class="tago-guide-icon-btn" data-tago-guide="sound" aria-pressed="false" aria-label="Activar sonidos de Tago" title="Activar sonidos de Tago" hidden><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 8h4l4-3v10l-4-3H3zM14 8l4 4m0-4-4 4"/></svg></button>
         <button type="button" class="tago-guide-icon-btn" data-tago-guide="motion" aria-pressed="false" aria-label="Pausar animaciones" title="Pausar animaciones"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 5v10m6-10v10"/></svg></button>
         <button type="button" class="tago-guide-icon-btn" data-tago-guide="side" aria-label="Cambiar de esquina" title="Cambiar de esquina"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2.5 6h14m-4-3.5L16.5 6l-4 3.5M17.5 14h-14m4-3.5L3.5 14l4 3.5"/></svg></button>
         <button type="button" class="tago-guide-icon-btn" data-tago-guide="close" aria-label="Plegar guía" title="Plegar guía"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 10h10"/></svg></button>
@@ -111,6 +113,11 @@
         <section class="tago-guide-lesson" aria-labelledby="tago-guide-lesson-title"><h3 id="tago-guide-lesson-title"></h3><dl><dt>Qué es y para qué sirve</dt><dd data-tago-guide="lesson-what"></dd><dt>Por qué importa</dt><dd data-tago-guide="lesson-why"></dd></dl></section>
         <div class="tago-guide-focus" data-tago-guide="focus" hidden><b>En el campo que estás usando</b><p data-tago-guide="focus-text"></p></div>
         <div class="tago-guide-footer"><button type="button" class="tago-guide-action" data-tago-guide="action"></button><button type="button" class="tago-guide-follow" data-tago-guide="follow" hidden>Seguir mi progreso</button></div>
+        <details class="tago-guide-notebook" data-tago-guide="notebook">
+          <summary><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5zm0 4H3m2 3H3m2 3H3m5-6h4m-4 3h5m-5 3h3"/></svg> Libreta de Tago <span data-tago-guide="note-count">0</span></summary>
+          <p>Pasos de esta sesión, sin copiar datos de tu tabla.</p>
+          <ol data-tago-guide="note-list"><li>Todavía no hay acciones anotadas.</li></ol>
+        </details>
         <a class="tago-guide-reference" href="../proteccion-vegetal/terapeutica-vegetal.html" target="_blank" rel="noopener">Personaje de la portada de Terapéutica Vegetal</a>
       </div>
     </section></div>
@@ -130,6 +137,50 @@
   const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
   let paused=false, gestureTimer=0, dialogTimer=0, gestureVersion=0, idleCursor=0;
   let lastMood="", lastCelebratedGraph="", lastCelebratedRun="";
+  let noteTimer=0, lastTableRevision=0, notes=[];
+  const audio=typeof tagoAudio==="undefined"?null:tagoAudio;
+  const fmtNoteTime=new Intl.DateTimeFormat("es-AR",{hour:"2-digit",minute:"2-digit"});
+  const configFields=new Set(["response","treatment","block","factor","method","plot-id","unit-mode","unit-column","unit-aggregate","stratum","transform","alpha","fixed-effects"]);
+  let configTimer=0;
+
+  function syncSound(button){
+    if(!audio?.supported)return;
+    button.hidden=false;
+    const on=audio.enabled, label=on?"Silenciar a Tago":"Activar sonidos de Tago";
+    button.setAttribute("aria-pressed",String(on));
+    button.setAttribute("aria-label",label);
+    button.title=label;
+    button.querySelector("path").setAttribute("d",on?
+      "M3 8h4l4-3v10l-4-3H3zM14 7q3 3 0 6m2-8q5 5 0 10":
+      "M3 8h4l4-3v10l-4-3H3zM14 8l4 4m0-4-4 4");
+  }
+  function addNote(message,opts={}){
+    const now=Date.now();
+    if(notes[0]?.message===message&&now-notes[0].now<1500)return;
+    notes=[{message,now},...notes].slice(0,16);
+    sameText(el("note-count"),String(notes.length));
+    el("note-list").replaceChildren(...notes.map(({message,now})=>{
+      const row=document.createElement("li"), time=document.createElement("time");
+      time.dateTime=new Date(now).toISOString();time.textContent=fmtNoteTime.format(now);
+      row.append(time,document.createTextNode(message));
+      return row;
+    }));
+    if(!opts.celebrate){
+      actor.dataset.writing="true";
+      clearTimeout(noteTimer);
+      noteTimer=setTimeout(()=>{delete actor.dataset.writing;},1850);
+    }
+    audio?.play(opts.celebrate?"success":"write");
+  }
+  function watchTable(){
+    if(taskBusy||!currentTable||tableRevision===lastTableRevision)return;
+    lastTableRevision=tableRevision;
+    const trace=tagoTrace.steps.at(-1)?.kind||"";
+    const restored=$("data-status").textContent.includes("respaldo local recuperado");
+    const what=restored?"Tabla recuperada del respaldo.":trace.startsWith("Edición")?
+      "Cambios de celdas aplicados.":/fila|columna/i.test(trace)?"Estructura de la tabla actualizada.":"Tabla cargada: "+tableRows+" filas.";
+    addNote(what);
+  }
   try{paused=localStorage.getItem("tagolab-tago-motion")==="off";}catch{}
 
   function motionOff(){return paused||reduceMotion.matches||document.hidden;}
@@ -196,18 +247,25 @@
     }
     if(s.plot==="ok"&&s.graphVersion&&s.graphVersion!==lastCelebratedGraph){
       lastCelebratedGraph=s.graphVersion;
+      addNote("Gráfico generado y listo para revisar.",{celebrate:true});
       pose("celebrate",2600);voiceLine("¡Buen gráfico! Ya lo podés revisar y descargar.");
     }else if(s.analysis==="ok"&&!s.analysisError&&s.analysisVersion&&s.analysisVersion!==lastCelebratedRun){
       lastCelebratedRun=s.analysisVersion;
+      addNote("Análisis completado en R.",{celebrate:true});
       pose("celebrate",2350);voiceLine("¡Bien! Salió el análisis. Ahora miremos los resultados.");
     }
   }
 
   function setArt(){
-    const photo=new Image();
-    photo.onload=()=>{box.dataset.art="photo";};
-    photo.onerror=()=>{box.dataset.art="symbol";};
-    photo.src="../proteccion-vegetal/imagenes/terapeutica.png";
+    const render=new Image();
+    render.onload=()=>{box.dataset.art="render";};
+    render.onerror=()=>{
+      const photo=new Image();
+      photo.onload=()=>{box.dataset.art="photo";};
+      photo.onerror=()=>{box.dataset.art="symbol";};
+      photo.src="../proteccion-vegetal/imagenes/terapeutica.png";
+    };
+    render.src="tagolab-tago-poses.webp?v=1";
   }
   setArt();
   try{if(localStorage.getItem("tagolab-tago-guide-side")==="left")box.dataset.side="left";}catch{}
@@ -313,6 +371,7 @@
     }
     rendered=state;box.dataset.tone=state.tone;
     sameText(el("mark"),marks[state.tone]);
+    watchTable();
     react(s,state);
     el("launch").setAttribute("aria-label",(reveal?"Plegar":"Abrir")+" la guía de Tago · "+phase[state.tone]);
     sameText(el("state-label"),state.label);sameText(el("state-text"),state.text);
@@ -333,11 +392,11 @@
   function toggle(open,focus=false){
     reveal=open;panel.hidden=!open;box.dataset.open=String(open);el("launch").setAttribute("aria-expanded",String(open));
     el("actor-aside").hidden=el("mini-speech").hidden=true;
-    if(open)pose("wave",1900);
+    if(open){pose("wave",1900);audio?.play("paper");}
     if(!open&&focus)el("launch").focus();
     schedule();
   }
-  box.addEventListener("click",event=>{
+  box.addEventListener("click",async event=>{
     const target=event.target.closest("button");
     if(!target)return;
     if(target.dataset.step){chosen=Number(target.dataset.step);schedule();return;}
@@ -345,6 +404,13 @@
     if(kind==="launch")toggle(!reveal);
     if(kind==="close")toggle(false,true);
     if(kind==="follow"){chosen=null;schedule();}
+    if(kind==="sound"&&audio?.supported){
+      target.disabled=true;
+      const enabled=await audio.setEnabled(!audio.enabled);
+      target.disabled=false;
+      syncSound(target);
+      if(enabled){voiceLine("Sonidos suaves activados.",true);audio.play("paper");}
+    }
     if(kind==="motion"){
       paused=!paused;
       try{localStorage.setItem("tagolab-tago-motion",paused?"off":"on");}catch{}
@@ -381,6 +447,17 @@
   });
   const monitor=document.querySelector(".lab-layout");
   for(const type of ["change","input","toggle"])monitor.addEventListener(type,schedule,true);
+  monitor.addEventListener("change",event=>{
+    const id=event.target.id?.replace(/^lab-/,"");
+    if(!event.isTrusted||!currentTable||taskBusy||!configFields.has(id))return;
+    clearTimeout(configTimer);
+    configTimer=setTimeout(()=>{
+      if(!taskBusy&&currentTable)addNote("Configuración del ensayo actualizada.");
+    },400);
+  });
+  el("notebook").addEventListener("toggle",()=>{
+    if(el("notebook").open)audio?.play("paper");
+  });
   document.addEventListener("fullscreenchange",schedule);
   const observer=new MutationObserver(schedule);
   for(const id of ["status","engine-status","progress","data-status","analysis-warning","subsamples-review","unit-preview","results-empty","plot-custom-status","plot-custom-help","plot-r-code","plot-custom-output","plot-build"])
@@ -388,6 +465,7 @@
   document.addEventListener("visibilitychange",syncMotion);
   reduceMotion.addEventListener("change",syncMotion);
   syncMotion();
+  syncSound(el("sound"));
   idleLoop();
   schedule();
 })();
