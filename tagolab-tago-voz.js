@@ -1,13 +1,33 @@
 "use strict";
 
+const TAGO_RECORDED = new Map([
+  ["Hola, soy Tago. Para empezar, cargá una tabla o probá con los datos de ejemplo.", "bienvenida"],
+  ["Hola, soy Tago. Seguimos con el ensayo cuando quieras.", "retomar"],
+  ["Para empezar, cargá un archivo o probá con los datos de ejemplo.", "cargar"],
+  ["Bien, la tabla ya está cargada. Ahora elegí qué mediste y cuál fue la unidad del ensayo.", "tabla"],
+  ["Está todo listo. Dale, ejecutá el análisis y después miramos los resultados.", "ejecutar"],
+  ["Buen trabajo. Revisá el resumen y los gráficos de residuos.", "analisis"],
+  ["Buen gráfico. Seguí así. Revisá qué representan las barras de error antes de descargarlo.", "grafico"],
+]);
+
+
 function createTagoVoice(onState,onBeat=()=>{}) {
   const engine = window.speechSynthesis;
   const Utterance = window.SpeechSynthesisUtterance;
   const supported = !!engine && typeof Utterance === "function";
-  let active = null, watchdog = 0;
+  const canPlayClips = typeof window.Audio === "function";
+  let active = null, clip = null, watchdog = 0, beatTimer = 0;
 
   function stop() {
     clearTimeout(watchdog);
+    clearInterval(beatTimer);
+    if (clip) {
+      const old=clip;
+      clip=null;
+      old.pause();
+      old.removeAttribute("src");
+      old.load();
+    }
     if (active) {
       active = null;
       engine.cancel();
@@ -32,7 +52,48 @@ function createTagoVoice(onState,onBeat=()=>{}) {
   }
   function play(words) {
     stop();
-    if (!supported || !words.trim()) return;
+    if (!words.trim()) return;
+    const name = TAGO_RECORDED.get(words.trim());
+    if (canPlayClips && name) {
+      let sound;
+      try {
+        sound = new window.Audio(new URL("tago-voz/"+name+".mp3?v=1", document.baseURI).href);
+      } catch {
+        return speak(words);
+      }
+      clip=sound;
+      sound.volume=0.87;
+      function end(fallback) {
+        if (clip!==sound) return;
+        stop();
+        if (fallback) speak(words);
+      }
+      sound.onplaying=()=>{
+        if(clip!==sound)return;
+        clearTimeout(watchdog);
+        clearInterval(beatTimer);
+        onState("speaking");
+        // Match movement to playback; these are timing cues, not phoneme analysis.
+        const density=words.trim().split(/\s+/).length;
+        let prior=-1;
+        beatTimer=setInterval(()=>{
+          if(clip!==sound||sound.paused||!Number.isFinite(sound.duration))return;
+          const beat=Math.floor(sound.currentTime / sound.duration * density);
+          if(beat!==prior){prior=beat;onBeat(beat+":"+["a","i","o"][beat%3]);}
+        },70);
+      };
+      sound.onended=()=>end(false);
+      sound.onerror=()=>end(true);
+      onState("pending");
+      watchdog=setTimeout(()=>end(true),4500);
+      try { Promise.resolve(sound.play()).catch(()=>end(true)); } catch { end(true); }
+      return;
+    }
+    speak(words);
+  }
+
+  function speak(words) {
+    if (!supported) return onState("error");
     const speech = new Utterance(clean(words));
     const spanish = engine.getVoices().filter(v => /^es(?:[-_]|$)/i.test(v.lang));
     const order = ["es-ar", "es-419", "es-es"];
@@ -75,5 +136,6 @@ function createTagoVoice(onState,onBeat=()=>{}) {
   }
 
   if(supported) engine.getVoices(); // Prime async voice discovery; each read uses the latest list.
-  return {supported,play,stop,get active(){return !!active;}};
+  return {supported:supported||canPlayClips,play,stop,get active(){return !!(active||clip);}};
 }
+

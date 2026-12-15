@@ -182,7 +182,7 @@
     el("auto-voice").disabled=!voice?.supported||!soundWanted;
     const message=!voice?.supported?"Este navegador no ofrece lectura en voz alta.":!soundWanted?"Sonido y voz silenciados.":
       voiceState==="speaking"?"Tago está leyendo.":voiceState==="pending"?"Preparando la voz…":
-      voiceState==="error"?"No se pudo iniciar la voz. Tocá «Hablar ahora» o revisá las voces de español del dispositivo.":"";
+      voiceState==="error"?"No se pudo iniciar la voz. Tocá «Hablar ahora» o revisá las voces de español del dispositivo.":"Algunas frases de la guía usan la voz sintetizada de Tago. Para los textos variables, se usa la voz del dispositivo.";
     sameText(el("voice-status"),message);
     sameText(el("speak"),voice?.active?"Repetir lectura":"Hablar ahora");
     const quick=el("voice-quick");
