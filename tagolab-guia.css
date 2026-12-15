@@ -166,23 +166,72 @@ html[data-theme="dark"] .tago-guide{--tg-bg:#14272c;--tg-ink:#e8f4ee;--tg-muted:
  .tago-guide[data-open="true"]{--tago-actor-width:68px}
 }
 
-/* Four rendered poses share one alpha atlas. No motion is required to read the guide. */
+/* Keep the source artwork's proportions. Expressive motion moves the stage, never its pixels. */
 .tago-guide{--tago-actor-width:106px}
 .tago-guide[data-open="true"]{--tago-actor-width:144px}
-.tago-actor-render{display:none;position:absolute;inset:0;pointer-events:none;isolation:isolate}
+.tago-actor{animation:tago-natural-idle 6.8s ease-in-out infinite!important}
+.tago-actor-render{display:none;position:absolute;inset:0;pointer-events:none}
 .tago-guide[data-art="render"] .tago-actor-render{display:block}
 .tago-guide[data-art="render"] :is(.tago-actor-body,.tago-actor-head){visibility:hidden}
-/* One texture; neither the browser nor the fallback changes pictures when a pose changes. */
-.tago-render-still,.tago-live-canvas{position:absolute;top:0;left:50%;width:160%;height:100%;transform:translateX(-50%);transform-origin:50% 97%;filter:drop-shadow(0 2px 2px #11190f48)}
-.tago-render-still{background-image:url("tagolab-tago-poses.webp?v=1");background-repeat:no-repeat;background-size:200% 200%;background-position:0 0;transition:transform .35s ease}
-.tago-live-canvas{display:block;opacity:0;pointer-events:none}
-.tago-actor[data-mesh="continuous"] .tago-live-canvas{opacity:1}
-.tago-actor[data-mesh="continuous"] .tago-render-still{visibility:hidden}
-.tago-actor[data-mesh="continuous"]{animation:none!important}
-.tago-actor:not([data-mesh]) [data-gesture]{transition:transform .35s ease}
-.tago-actor:not([data-mesh])[data-writing="true"] .tago-render-still{transform:translateX(-50%) rotate(-1deg) scaleY(.991)}
-.tago-actor:not([data-mesh])[data-gesture="think"] .tago-render-still{transform:translateX(-50%) rotate(1deg)}
-.tago-guide[data-motion="off"] .tago-render-still{transform:translateX(-50%);transition:none}
+.tago-render-natural{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;
+ transform-origin:50% 96%;filter:drop-shadow(0 3px 3px #11190f48);
+ transition:transform .72s cubic-bezier(.2,.7,.35,1);
+}
+.tago-actor[data-writing="true"] .tago-render-natural{transform:translateX(-1px) rotate(-1.6deg)}
+.tago-actor[data-gesture="think"] .tago-render-natural{transform:translateX(1px) rotate(2deg)}
+.tago-actor[data-gesture="wave"] .tago-render-natural{transform:translateY(-2px) rotate(-2.5deg)}
+.tago-actor[data-gesture="rest"] .tago-render-natural{transform:translateY(1px) rotate(1.5deg)}
+.tago-actor[data-gesture="point"] .tago-render-natural{transform:translateX(1px) rotate(1.4deg)}
+.tago-actor[data-gesture="celebrate"] .tago-render-natural{transform:translateY(-3px) rotate(-2deg) scale(1.025)}
+@keyframes tago-natural-idle{
+ 0%,100%{transform:translate(0,0) rotate(-.5deg)}
+ 35%{transform:translate(1px,-2px) rotate(.55deg) scale(1.012)}
+ 68%{transform:translate(-.7px,-.8px) rotate(.15deg)}
+}
+.tago-living-signal{
+ position:absolute;right:1%;top:9%;display:flex;align-items:center;gap:3px;padding:5px 6px;
+ border:1px solid var(--tg-line);border-radius:12px;background:var(--tg-bg);color:var(--tg-active);
+ box-shadow:0 2px 7px #16342c1f;opacity:0;transform:translateY(3px);
+ transition:opacity .34s ease,transform .34s ease;pointer-events:none;
+}
+.tago-living-signal i{display:block;width:3px;height:3px;background:currentColor;border-radius:100%}
+.tago-guide[data-tone="wait"] .tago-living-signal,.tago-guide[data-speaking="true"] .tago-living-signal,
+.tago-guide[data-open="true"][data-tone="attention"] .tago-living-signal,
+.tago-guide[data-open="true"][data-tone="success"] .tago-living-signal{opacity:1;transform:none}
+.tago-guide:is([data-tone="attention"],[data-tone="success"]):not([data-speaking="true"]) .tago-living-signal i{display:none}
+.tago-guide[data-tone="attention"]:not([data-speaking="true"]) .tago-living-signal::after{content:"!";font-size:.72rem;line-height:.85;font-weight:800}
+.tago-guide[data-tone="success"]:not([data-speaking="true"]) .tago-living-signal::after{content:"✓";font-size:.72rem;line-height:.85;font-weight:800}
+.tago-guide:is([data-tone="wait"],[data-speaking="true"]) .tago-living-signal i{animation:tago-living-beat 1.32s ease-in-out infinite}
+.tago-living-signal i:nth-child(2){animation-delay:.15s!important}
+.tago-living-signal i:nth-child(3){animation-delay:.3s!important}
+@keyframes tago-living-beat{0%,64%,100%{opacity:.42;transform:translateY(0)}32%{opacity:1;transform:translateY(-2px)}}
+.tago-guide[data-motion="off"] .tago-actor,.tago-guide[data-motion="off"] .tago-living-signal i{animation:none!important}
+.tago-guide[data-motion="off"] .tago-render-natural{transform:none;transition:none}
+@media(prefers-reduced-motion:reduce){
+ .tago-guide .tago-actor,.tago-guide .tago-living-signal i{animation:none!important}
+ .tago-guide .tago-render-natural,.tago-guide .tago-living-signal{transition:none;transform:none}
+}
+.tago-guide .tago-guide-card{width:min(455px,calc(100vw - var(--tg-edge) * 2))}
+.tago-guide .tago-guide-header{position:sticky;top:0;z-index:3}
+.tago-guide .tago-guide-current p,.tago-guide .tago-guide-lesson dd,.tago-guide .tago-guide-focus p{
+ font-size:.86rem;line-height:1.52;overflow-wrap:anywhere;
+}
+.tago-guide .tago-guide-lesson summary{font-weight:760;cursor:pointer;font-size:.88rem;line-height:1.4;color:var(--tg-ink)}
+.tago-guide .tago-guide-lesson summary:focus-visible{outline:2px solid var(--tg-active);outline-offset:3px}
+.tago-guide-voice{display:grid;gap:7px;margin:9px 0 12px;padding:9px;border:1px solid var(--tg-line);border-radius:10px;background:var(--tg-tint)}
+.tago-guide-voice-actions{display:flex;flex-wrap:wrap;gap:6px}
+.tago-guide .tago-guide-voice button{
+ min-height:34px;padding:5px 9px;border:1px solid var(--tg-line);border-radius:8px;cursor:pointer;
+ background:var(--tg-bg);color:var(--tg-ink);font:inherit;font-size:.77rem;font-weight:700;
+}
+.tago-guide .tago-guide-voice button:disabled{opacity:.58;cursor:default}
+.tago-guide-voice label{display:flex;align-items:flex-start;gap:6px;color:var(--tg-ink);font-size:.77rem;line-height:1.3}
+.tago-guide-voice input{margin:1px 0 0;accent-color:var(--tg-active)}
+.tago-guide-voice-status{font-size:.74rem;color:var(--tg-muted)}
+.tago-guide-voice-status:empty{display:none}
+@media(pointer:coarse){.tago-guide .tago-guide-voice button{min-height:42px}}
+@media(max-width:689px){.tago-guide .tago-guide-card{max-height:min(610px,calc(100dvh - var(--tago-actor-size) - 55px))}}
 .tago-guide-notebook{margin-top:10px;border:1px solid var(--tg-line);border-radius:10px;overflow:hidden;background:var(--tg-bg)}
 .tago-guide-notebook summary{list-style:none;cursor:pointer;padding:7px 9px;display:flex;align-items:center;gap:6px;color:var(--tg-active);font-size:.74rem;font-weight:750;background:var(--tg-tint)}
 .tago-guide-notebook summary::-webkit-details-marker{display:none}

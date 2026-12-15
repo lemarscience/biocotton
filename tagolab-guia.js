@@ -11,6 +11,13 @@
     ["Resultados","Ejecutar en R y leer resultados","Revisá cuántas observaciones y unidades se analizaron, y los diagnósticos de residuos. Si hay un post hoc válido, las letras (CLD) resumen sus comparaciones. TXT guarda la salida; CSV las tablas; .R permite reproducir el trabajo.","Un p alto no demuestra igualdad. Mirá también las medias, la incertidumbre y si el modelo respetó el diseño."],
     ["Gráfico","Personalizar el gráfico y exportar","Tipo de gráfico, leyenda, paleta y texto cambian la presentación, no el modelo. Los controles atenuados no aplican a ese tipo. SVG es vectorial; si falta soporte, usá PNG.","No mezcles letras o barras de error de otro ajuste. La vista previa del código y el .R conservan el último gráfico generado."]
   ];
+  const nextStep=[
+    "Cargá el archivo, revisá que encabezados y valores queden en su propia columna y guardá las ediciones con «Aplicar cambios». Si importás CSV y queda todo en una columna, cambiá el separador.",
+    "Elegí primero la respuesta y el tratamiento. Después indicá dónde se asignó el tratamiento. Si se asignó a la fila, elegí fila como unidad y verificá el conteo. Promediá solo mediciones de esa unidad y condición cuando el diseño lo requiera.",
+    "Revisá el dominio y la unidad de medida antes de transformar. Si un valor está fuera del rango, contrastalo con tu planilla y elegí una escala adecuada; no lo elimines solo para ejecutar.",
+    "Tocá «Ejecutar en R». Leé primero las filas analizadas y excluidas; después mirá las medias, su incertidumbre y los gráficos de residuos. Guardá el script si necesitás repetir el análisis.",
+    "Elegí un gráfico que responda a tu pregunta y revisá el subtítulo de las barras de error. Si cambiaste datos o diseño, repetí el análisis antes de regenerar. Descargá SVG para edición vectorial o PNG si no está disponible."
+  ];
   const focusHelp={
     file:"CSV y Excel: cargá una fila de encabezados únicos y una fila por observación.",
     format:"Separador y decimal: una coma decimal no es lo mismo que la coma que separa columnas.",
@@ -79,7 +86,8 @@
 
   const actorMarkup=`<span class="tago-actor-scene" aria-hidden="true">
     <span class="tago-actor">
-      <span class="tago-actor-render"><span class="tago-render-still"></span><canvas class="tago-live-canvas"></canvas></span>
+      <span class="tago-actor-render"><img class="tago-render-natural" alt="" decoding="async"></span>
+      <span class="tago-living-signal"><i></i><i></i><i></i></span>
 <svg class="tago-actor-body" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 224" aria-hidden="true" focusable="false">
 <defs><linearGradient id="tago-rig-vest" x2="1" y2=".3"><stop stop-color="#4f593a"/><stop offset=".47" stop-color="#76805a"/><stop offset="1" stop-color="#465135"/></linearGradient><linearGradient id="tago-rig-shirt" x2="1" y2=".1"><stop stop-color="#a78c5c"/><stop offset=".54" stop-color="#ddc396"/><stop offset="1" stop-color="#a4895c"/></linearGradient><linearGradient id="tago-rig-pants" x2="1" y2="1"><stop stop-color="#586044"/><stop offset="1" stop-color="#30382c"/></linearGradient><linearGradient id="tago-rig-skin" x2=".8" y2="1"><stop stop-color="#d49c73"/><stop offset="1" stop-color="#a96d50"/></linearGradient></defs>
 <ellipse class="tago-rig-shadow" cx="70" cy="218" rx="47" ry="4.3" fill="#122820" fill-opacity=".19"/>
@@ -110,7 +118,15 @@
         <nav class="tago-guide-steps" aria-label="Etapas guiadas">${steps.map((s,i)=>`<button class="tago-guide-step" type="button" data-step="${i+1}" aria-label="Etapa ${i+1}: ${s[1]}">${i+1} ${s[0]}</button>`).join("")}</nav>
         <div class="tago-guide-current" role="status" aria-live="polite"><strong data-tago-guide="state-label"></strong><p data-tago-guide="state-text"></p></div>
         <p class="tago-guide-aside" data-tago-guide="actor-aside" hidden></p>
-        <section class="tago-guide-lesson" aria-labelledby="tago-guide-lesson-title"><h3 id="tago-guide-lesson-title"></h3><dl><dt>Qué es y para qué sirve</dt><dd data-tago-guide="lesson-what"></dd><dt>Por qué importa</dt><dd data-tago-guide="lesson-why"></dd></dl></section>
+        <div class="tago-guide-voice" role="group" aria-label="Voz y sonidos de Tago">
+          <div class="tago-guide-voice-actions">
+            <button type="button" data-tago-guide="speak">Leer en voz alta</button>
+            <button type="button" data-tago-guide="stop" disabled>Detener voz</button>
+          </div>
+          <label><input type="checkbox" data-tago-guide="auto-voice"> Leer automáticamente al cambiar de paso o aviso</label>
+          <span class="tago-guide-voice-status" data-tago-guide="voice-status" role="status"></span>
+        </div>
+        <details class="tago-guide-lesson" open><summary id="tago-guide-lesson-title"></summary><dl><dt>Qué es y para qué sirve</dt><dd data-tago-guide="lesson-what"></dd><dt>Por qué importa</dt><dd data-tago-guide="lesson-why"></dd><dt>Qué hacer ahora</dt><dd data-tago-guide="lesson-next"></dd></dl></details>
         <div class="tago-guide-focus" data-tago-guide="focus" hidden><b>En el campo que estás usando</b><p data-tago-guide="focus-text"></p></div>
         <div class="tago-guide-footer"><button type="button" class="tago-guide-action" data-tago-guide="action"></button><button type="button" class="tago-guide-follow" data-tago-guide="follow" hidden>Seguir mi progreso</button></div>
         <details class="tago-guide-notebook" data-tago-guide="notebook">
@@ -143,19 +159,46 @@
   const muteKey="tagolab-tago-silenciado";
   let soundWanted=true,soundPending=false;
   try{soundWanted=localStorage.getItem(muteKey)!=="si";}catch{}
+  const voiceKey="tagolab-tago-voz-automatica";
+  let autoVoice=false, voiceState="idle", autoTimer=0, dialogueKey="", lastSpokenKey="", canAutoSpeak=false;
+  try{autoVoice=localStorage.getItem(voiceKey)==="si";}catch{}
+  const voice=typeof createTagoVoice==="function"?createTagoVoice(state=>{
+    voiceState=state;
+    box.dataset.speaking=String(state==="speaking");
+    syncVoice();
+  }):null;
+  function syncVoice(){
+    el("speak").disabled=!voice?.supported||!soundWanted;
+    el("stop").disabled=!voice?.active;
+    el("auto-voice").checked=autoVoice;
+    el("auto-voice").disabled=!voice?.supported||!soundWanted;
+    const message=!voice?.supported?"Este navegador no ofrece lectura en voz alta.":!soundWanted?"Sonido y voz silenciados.":
+      voiceState==="speaking"?"Tago está leyendo.":voiceState==="pending"?"Preparando la voz…":
+      voiceState==="error"?"No se pudo iniciar la voz. Tocá «Leer en voz alta» o revisá las voces de español del dispositivo.":"";
+    sameText(el("voice-status"),message);
+    sameText(el("speak"),voice?.active?"Repetir lectura":"Leer en voz alta");
+  }
+  function cancelSpeech(){clearTimeout(autoTimer);voice?.stop();}
+  function speakDialogue(state,full){
+    if(!state||!soundWanted||!voice?.supported||document.hidden)return;
+    const lesson=steps[state.step-1];
+    lastSpokenKey=dialogueKey;
+    voice.play([state.label,state.text,...(full?[lastFocus,lesson[2],lesson[3],nextStep[state.step-1]]:[])].filter(Boolean).join(" "));
+  }
   const fmtNoteTime=new Intl.DateTimeFormat("es-AR",{hour:"2-digit",minute:"2-digit"});
   const configFields=new Set(["response","treatment","block","factor","method","plot-id","unit-mode","unit-column","unit-aggregate","stratum","transform","alpha","fixed-effects"]);
   let configTimer=0;
 
   function syncSound(){
-    if(!audio?.supported)return;
+    syncVoice();
+    if(!audio?.supported&&!voice?.supported)return;
     for(const key of ["sound","sound-quick"]){
       const button=el(key);
       button.hidden=false;
-      const label=soundWanted?"Silenciar a Tago":"Activar sonidos de Tago";
+      const label=soundWanted?"Silenciar sonido y voz de Tago":"Activar sonido y voz de Tago";
       button.setAttribute("aria-pressed",String(soundWanted));
       button.setAttribute("aria-label",label);
-      button.title=soundWanted&&!audio.enabled?"Sonidos activos desde la primera interacción. Tocá para silenciar.":label;
+      button.title=soundWanted&&audio?.supported&&!audio.enabled?"Sonidos activos desde la primera interacción. Tocá para silenciar.":label;
       button.querySelector("path").setAttribute("d",soundWanted?
         "M3 8h4l4-3v10l-4-3H3zM14 7q3 3 0 6m2-8q5 5 0 10":
         "M3 8h4l4-3v10l-4-3H3zM14 8l4 4m0-4-4 4");
@@ -166,7 +209,7 @@
     soundPending=true;
     try{
       const ready=await audio.setEnabled(true);
-      if(ready&&soundWanted)audio.play("paper");
+      if(ready&&soundWanted&&reveal&&!voice?.active)audio.play("pop");
     }finally{soundPending=false;syncSound();}
   }
   function firstInteraction(event){
@@ -190,7 +233,7 @@
       clearTimeout(noteTimer);
       noteTimer=setTimeout(()=>{delete actor.dataset.writing;},1850);
     }
-    audio?.play(opts.celebrate?"success":"write");
+    if(!voice?.active)audio?.play(opts.celebrate?"success":"write");
   }
   function watchTable(){
     if(taskBusy||!currentTable||tableRevision===lastTableRevision)return;
@@ -242,7 +285,7 @@
 
   const idle=[
     {move:"shift",ms:2200,line:"Cuando quieras, seguimos."},
-    {move:"stretch",ms:2850,line:"Me estiro un poco…"},
+    {move:"stretch",ms:2850,line:"Tomate tu tiempo para revisar los datos."},
     {move:"wave",ms:2250,line:"Estoy acá si necesitás una mano."},
     {move:"rest",ms:2700,line:"Hago una pausa mientras revisás."},
     {move:"cap",ms:2250,line:"Listo, seguimos cuando quieras."},
@@ -253,7 +296,7 @@
       if(!motionOff()&&!box.hidden&&!taskBusy&&!tagoPlotRunning&&!actor.dataset.gesture&&el("mini-speech").hidden&&el("actor-aside").hidden){
         const entry=idle[idleCursor++%idle.length];
         pose(entry.move,entry.ms);
-        if(reveal || idleCursor%3===2)voiceLine(entry.line,true);
+        if(!voice?.active && idleCursor%3===2)voiceLine(entry.line,true);
       }
       idleLoop();
     },8500+(idleCursor%4)*1100);
@@ -277,18 +320,15 @@
   }
 
   function setArt(){
-    const render=new Image();
-    render.onload=()=>{
-      box.dataset.art="render";
-      if(typeof mountTagoMotion==="function") void mountTagoMotion(actor,box,render).catch(()=>{delete actor.dataset.mesh;});
-    };
+    const render=actor.querySelector(".tago-render-natural");
+    render.onload=()=>{box.dataset.art="render";};
     render.onerror=()=>{
       const photo=new Image();
       photo.onload=()=>{box.dataset.art="photo";};
       photo.onerror=()=>{box.dataset.art="symbol";};
       photo.src="../proteccion-vegetal/imagenes/terapeutica.png";
     };
-    render.src="tagolab-tago-poses.webp?v=1";
+    render.src="tagolab-tago-natural.webp?v=1";
   }
   setArt();
   try{if(localStorage.getItem("tagolab-tago-guide-side")==="left")box.dataset.side="left";}catch{}
@@ -384,13 +424,28 @@
     frame=0;
     const fs=document.fullscreenElement;
     box.hidden=!!fs&&!fs.contains(box);
-    if(box.hidden)return;
+    if(box.hidden){if(voice?.active)cancelSpeech();return;}
     const s=readPanel(), live=assess(s);
     if(!s.busy)activeStep=live.step;
     let state=live;
     if(chosen!==null&&chosen!==live.step){
       const msg=live.tone==="attention"||live.tone==="wait"?live.text:"Estás repasando este paso. Volvé al progreso para seguir tu sesión actual.";
       state=mk(chosen,"teach","Estás repasando la guía",msg,["data","setup","advanced","run","plot"][chosen-1]);
+    }
+    const newKey=JSON.stringify([state.step,state.tone,state.label,state.text]);
+    if(newKey!==dialogueKey){
+      const prior=rendered;
+      dialogueKey=newKey;
+      cancelSpeech();
+      if(reveal&&prior&&!document.hidden){
+        if(state.tone==="attention"&&prior.label!==state.label)audio?.play("attention");
+        else if(prior.step!==state.step&&state.tone!=="success")audio?.play("pop");
+      }
+      if(reveal&&autoVoice&&canAutoSpeak&&state.tone!=="wait"&&lastSpokenKey!==newKey){
+        autoTimer=setTimeout(()=>{
+          if(reveal&&autoVoice&&dialogueKey===newKey&&!voice?.active)speakDialogue(state,false);
+        },550);
+      }
     }
     rendered=state;box.dataset.tone=state.tone;
     sameText(el("mark"),marks[state.tone]);
@@ -399,7 +454,7 @@
     el("launch").setAttribute("aria-label",(reveal?"Plegar":"Abrir")+" la guía de Tago · "+phase[state.tone]);
     sameText(el("state-label"),state.label);sameText(el("state-text"),state.text);
     const lesson=steps[state.step-1];sameText(lessonTitle,state.step+". "+lesson[1]);
-    sameText(el("lesson-what"),lesson[2]);sameText(el("lesson-why"),lesson[3]);
+    sameText(el("lesson-what"),lesson[2]);sameText(el("lesson-why"),lesson[3]);sameText(el("lesson-next"),nextStep[state.step-1]);
     for(const button of box.querySelectorAll("[data-step]")){
       if(Number(button.dataset.step)===state.step)button.setAttribute("aria-current","step");
       else button.removeAttribute("aria-current");
@@ -415,23 +470,27 @@
   function toggle(open,focus=false){
     reveal=open;panel.hidden=!open;box.dataset.open=String(open);el("launch").setAttribute("aria-expanded",String(open));
     el("actor-aside").hidden=el("mini-speech").hidden=true;
-    if(open){pose("wave",1900);audio?.play("paper");}
+    if(open){panel.scrollTop=0;pose("wave",1900);audio?.play("pop");}
+    else cancelSpeech();
     if(!open&&focus)el("launch").focus();
     schedule();
   }
   box.addEventListener("click",async event=>{
     const target=event.target.closest("button");
     if(!target)return;
+    if(event.isTrusted)canAutoSpeak=true;
     if(target.dataset.step){chosen=Number(target.dataset.step);schedule();return;}
     const kind=target.getAttribute("data-tago-guide");
+    if(kind==="speak"){clearTimeout(autoTimer);speakDialogue(rendered,true);return;}
+    if(kind==="stop"){cancelSpeech();return;}
     if(kind==="launch")toggle(!reveal);
     if(kind==="close")toggle(false,true);
     if(kind==="follow"){chosen=null;schedule();}
-    if((kind==="sound"||kind==="sound-quick")&&audio?.supported){
+    if((kind==="sound"||kind==="sound-quick")&&(audio?.supported||voice?.supported)){
       soundWanted=!soundWanted;
       try{localStorage.setItem(muteKey,soundWanted?"no":"si");}catch{}
-      if(!soundWanted){await audio.setEnabled(false);syncSound();}
-      else{await unlockSound();if(reveal&&audio.enabled)voiceLine("Sonidos de Tago activados.",true);}
+      if(!soundWanted){cancelSpeech();syncSound();await audio?.setEnabled(false);}
+      else{await unlockSound();if(reveal&&audio?.enabled)voiceLine("Sonidos de Tago activados.",true);}
       return;
     }
     if(kind==="motion"){
@@ -456,6 +515,15 @@
       focus.focus({preventScroll:true});
     }
   });
+  el("auto-voice").addEventListener("change",event=>{
+    autoVoice=event.target.checked;
+    if(event.isTrusted)canAutoSpeak=true;
+    try{localStorage.setItem(voiceKey,autoVoice?"si":"no");}catch{}
+    cancelSpeech();
+    if(autoVoice)speakDialogue(rendered,false);
+  });
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelSpeech();});
+  window.addEventListener("pagehide",cancelSpeech);
   box.addEventListener("keydown",event=>{
     if(event.key==="Escape"&&reveal){event.preventDefault();event.stopPropagation();toggle(false,true);}
   });
@@ -465,7 +533,9 @@
     if(box.contains(event.target))return;
     const target=event.target.closest("[id]");
     const key=target?.id?.startsWith("lab-")?target.id.slice(4):"";
-    lastFocus=focusHelp[key]||"";
+    const nextFocus=focusHelp[key]||"";
+    if(nextFocus&&nextFocus!==lastFocus&&voice?.active)cancelSpeech();
+    lastFocus=nextFocus;
     schedule();
   });
   const monitor=document.querySelector(".lab-layout");

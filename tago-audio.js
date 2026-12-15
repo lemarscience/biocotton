@@ -3,7 +3,7 @@
 // Effects are synthesized locally and start once browser audio is permitted by a user gesture.
 const tagoAudio = (() => {
   const Audio = window.AudioContext || window.webkitAudioContext;
-  const intervals = { write: 250, paper: 400, success: 520 };
+  const intervals = { write: 250, paper: 400, success: 850, pop: 600, attention: 1450 };
   let ctx, master, noise, active = false, request = 0;
   const running = new Set();
   const last = new Map();
@@ -100,7 +100,7 @@ const tagoAudio = (() => {
         if (ctx.state !== "running") await ctx.resume();
         if (token !== request) return active;
         if (ctx.state !== "running") return false;
-        master.gain.setValueAtTime(0.54, ctx.currentTime);
+        master.gain.setValueAtTime(0.38, ctx.currentTime);
         active = true;
         return true;
       } catch {
@@ -124,6 +124,12 @@ const tagoAudio = (() => {
         } else if (kind === "paper") {
           scratch(at, 0.18, 1120, 0.17, 0.72);
           scratch(at + 0.11, 0.155, 720, 0.09, 0.78);
+        } else if (kind === "pop") {
+          tone(at, 0.14, 523.25, 0.12);
+          tone(at + 0.044, 0.15, 783.99, 0.075);
+        } else if (kind === "attention") {
+          tone(at, 0.18, 440, 0.12);
+          tone(at + 0.115, 0.18, 392, 0.078);
         } else {
           tone(at, 0.19, 392, 0.17);
           tone(at + 0.087, 0.22, 493.88, 0.14);
