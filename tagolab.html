@@ -4,11 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TagoLab™</title>
+<script>
+(() => {
+  const key = "lemarscience-color-theme";
+  const media = matchMedia("(prefers-color-scheme: dark)");
+  const root = document.documentElement;
+  let chosen;
+  const apply = () => {
+    const dark = chosen ? chosen === "dark" : media.matches;
+    root.dataset.theme = dark ? "dark" : "light";
+    const button = document.getElementById("lab-theme-toggle");
+    if (button) {
+      button.setAttribute("aria-pressed", String(dark));
+      button.querySelector("span").textContent = dark ? "Modo claro" : "Modo oscuro";
+    }
+  };
+  const read = value => value === "dark" || value === "light" ? value : undefined;
+  try { chosen = read(localStorage.getItem(key)); } catch {}
+  apply();
+  document.addEventListener("DOMContentLoaded", () => {
+    const button = document.getElementById("lab-theme-toggle");
+    apply();
+    button.addEventListener("click", () => {
+      chosen = root.dataset.theme === "dark" ? "light" : "dark";
+      try { localStorage.setItem(key,chosen); } catch {}
+      apply();
+    });
+  });
+  media.addEventListener?.("change",apply);
+  addEventListener("storage", event => {
+    if (event.key === key || event.key === null) { chosen = read(event.newValue); apply(); }
+  });
+})();
+</script>
 <link rel="icon" type="image/png" href="tagolab-icono.png">
 <link rel="stylesheet" href="marcas.css">
 <link rel="stylesheet" href="navegacion.css?v=2">
 <link rel="stylesheet" href="pie-institucional.css?v=1">
-<link rel="stylesheet" href="lemarlab.css?v=20-edicion">
+<link rel="stylesheet" href="lemarlab.css?v=21-tema">
 <link rel="stylesheet" href="tagolab-entrada.css?v=3">
 </head>
 <body class="lab">
@@ -38,7 +71,10 @@
 </header>
 <div class="lab-view-actions">
  <a class="lab-home" href="index.html#inicio">← Inicio</a>
+ <div class="lab-view-controls">
+  <button class="lab-theme-toggle" id="lab-theme-toggle" type="button" aria-pressed="false" aria-label="Modo oscuro"><span aria-hidden="true">Modo oscuro</span></button>
  <button class="lab-fullscreen" data-site-fullscreen type="button" title="Pantalla completa" aria-label="Pantalla completa"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+ </div>
 </div>
 <main class="lab-layout">
  <section class="lab-card lab-data" aria-labelledby="lab-data">
