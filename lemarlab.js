@@ -685,7 +685,9 @@ function analysisScript(response, batch, preview = false) {
   fallas <- c(fallas,list(is.na(origen)))` : ""}
   names(fallas) <- names(datos)[c(${[response,treatment,block,stratum,factor,unitColumn].filter(Boolean).join(",")})]
   por_columna <- vapply(fallas,sum,integer(1))
-  faltantes <- Reduce(function(a,b) a | b, fallas)
+  ausentes <- Reduce(function(a,b) a | b, fallas[-1L], init=is.na(respuesta))
+  infinitos_sin_ausencia <- !ausentes & !is.finite(respuesta)
+  faltantes <- ausentes | infinitos_sin_ausencia
   bloque_auditoria <- as.character(tabla$bloque)
   tabla <- tabla[!faltantes,,drop=FALSE]
   niveles_sin_datos <- setdiff(levels(tabla$tratamiento), unique(as.character(tabla$tratamiento)))
@@ -1210,6 +1212,10 @@ function analysisScript(response, batch, preview = false) {
         xlab="Observación en el ajuste", ylab="Distancia de Cook")
     }
   }
+  n_analizado <- 0L
+  n_registros_analizados <- 0L
+  claves_analizadas <- character()
+  n_ceros_analizados <- 0L
   if (!nrow(tabla)) emitir("aviso",nivel,"No quedan observaciones completas.")
   for (condicion_actual in levels(droplevels(tabla$condicion))) {
     nivel <- paste(variable, "·", condicion_actual)
@@ -1218,6 +1224,10 @@ function analysisScript(response, batch, preview = false) {
     preparado <- tabla[tabla$condicion == condicion_actual, , drop = FALSE]
     tryCatch({
       ajuste(preparado)
+      n_analizado <- n_analizado + nrow(preparado)
+      n_registros_analizados <- n_registros_analizados + ${unitColumn ? "sum(preparado$n_submuestras)" : "nrow(preparado)"}
+      claves_analizadas <- c(claves_analizadas,unique(preparado$clave_unidad))
+      n_ceros_analizados <- n_ceros_analizados + sum(preparado$y==0)
       if(length(contexto_pendiente))
         do.call(emitir,as.list(c("contexto",nivel,contexto_pendiente)))
     }, error = function(error) {
@@ -1226,6 +1236,27 @@ function analysisScript(response, batch, preview = false) {
       emitir("aviso",nivel,conditionMessage(error))
       emitir("aviso",nivel,nota_sin_ajuste)
     })
+  }
+  auditoria <- c(
+    "n total cargado (filas)"=nrow(datos),
+    "Filas excluidas por NA o campos vacíos"=sum(ausentes),
+    "Filas excluidas por respuesta infinita (sin NA)"=sum(infinitos_sin_ausencia),
+    "Filas válidas antes de promediar"=n_registros_validos,
+    "Unidades identificables perdidas por datos incompletos"=excluidas_completas,
+    "Filas descartadas sin ID de unidad verificable"=no_identificables,
+    "Observaciones preparadas después de agrupar, si aplica"=nrow(tabla),
+    "Observaciones preparadas sin resultado válido"=nrow(tabla)-n_analizado,
+    "Filas originales representadas en los resultados"=n_registros_analizados,
+    "n analizado (observaciones con resultado válido)"=n_analizado,
+    "Unidades experimentales analizadas"=length(unique(claves_analizadas))
+    ${transformation ? `, "Ceros en la respuesta cargada (escala original)"=sum(respuesta==0,na.rm=TRUE),
+    "Ceros en las observaciones analizadas antes de transformar"=n_ceros_analizados` : ""}
+  )
+  nivel_auditoria <- paste(variable,"· Auditoría de datos")
+  cat("\\n",nivel_auditoria,"\\n",sep="")
+  for (indicador in names(auditoria)) {
+    cat(indicador,": ",auditoria[[indicador]],"\\n",sep="")
+    emitir("auditoria",nivel_auditoria,indicador,auditoria[[indicador]])
   }
 })`;
 }
@@ -1288,6 +1319,7 @@ let unitPreviewTimer, unitPreviewVersion = 0;
 const unitCountFormat = new Intl.NumberFormat("es-AR");
 function scheduleUnitPreview() {
   renderAnalysisReview();
+  scheduleSubsampleReview();
   if (typeof syncTagoPlotControls === "function") syncTagoPlotControls();
   clearTimeout(unitPreviewTimer);
   const version = ++unitPreviewVersion;
@@ -1344,6 +1376,46 @@ get("form").addEventListener("change", event => {
   if (["response","treatment","block","stratum","method","factor","plot-id","unit-mode","unit-column","unit-aggregate"]
       .some(id => event.target === get(id))) scheduleUnitPreview();
 });
+
+let submuestrasTimer, submuestrasVersion=0, submuestrasCache=null;
+function scheduleSubsampleReview() {
+  clearTimeout(submuestrasTimer);
+  const version=++submuestrasVersion, out=get("subsamples-review");
+  const [y,a,b]=["response","treatment","block"].map(id=>Number(get(id).value));
+  const valid=i=>Number.isInteger(i)&&i>0&&i<=tableColumns.length;
+  out.hidden=true;
+  if(!currentTable||taskBusy||sheetEdits.size||!valid(y)||!valid(a)||(b&&!valid(b))||
+     new Set([y,a,...(b?[b]:[])]).size!==(b?3:2))return;
+  const key=JSON.stringify([tableRevision,y,a,b]);
+  const show=([cells,maxN])=>{
+    if(version!==submuestrasVersion||cells<1)return;
+    const fmt=n=>unitCountFormat.format(n), group=b?"tratamiento × bloque":"tratamiento";
+    out.textContent=`Hay más de una fila con respuesta válida en ${fmt(cells)} ${cells===1?"grupo":"grupos"} por ${group} (hasta ${fmt(maxN)} filas por grupo). Pueden ser réplicas independientes o submuestras. Revisá la Unidad experimental; activá «Promediar las submuestras» solo si las filas pertenecen a la misma unidad de asignación del tratamiento.`;
+    out.hidden=false;
+  };
+  if(submuestrasCache?.key===key){show(submuestrasCache.counts);return;}
+  submuestrasTimer=setTimeout(async()=>{
+    try {
+      const engine=await startR();
+      if(version!==submuestrasVersion)return;
+      const obj=await engine.evalR(`local({
+        ${responseValidationR}
+        y <- validar_respuesta(datos[[${y}]],names(datos)[${y}])
+        grupo <- function(x) { z <- as.character(x); z[validar_blancos(z)] <- NA_character_; as.integer(factor(z)) }
+        a <- grupo(datos[[${a}]])
+        b <- ${b?`grupo(datos[[${b}]])`:"rep(1L,length(y))"}
+        ok <- is.finite(y) & !is.na(a) & !is.na(b)
+        conteos <- table(paste(a[ok],b[ok],sep=":"))
+        c(sum(conteos>1L),max(c(0L,conteos)))
+      })`);
+      let counts;
+      try{counts=await obj.toArray();}finally{await engine.destroy(obj);}
+      if(version!==submuestrasVersion)return;
+      submuestrasCache={key,counts};
+      show(counts);
+    } catch { /* La validación principal informa si la respuesta no es numérica. */ }
+  },110);
+}
 
 const formatResult = new Intl.NumberFormat("es-AR", {maximumSignificantDigits: 5});
 
@@ -1542,12 +1614,24 @@ function renderSummary(records) {
   const output = get("summary");
   output.replaceChildren();
   const groups = new Map();
+  const audits = new Map();
   for (const [type,level,...values] of records) {
+    if(type==="auditoria"){
+      if(!audits.has(level))audits.set(level,[]);
+      audits.get(level).push(values);
+      continue;
+    }
     if (!groups.has(level)) groups.set(level, {anova:[], mixto:[], prueba:[], supuesto:[], aviso:[], descriptivo:[], media:[], grafico:[]});
     groups.get(level)[type]?.push(values);
   }
   const number = value => value && Number.isFinite(Number(value)) ? formatResult.format(value) : "—";
   const meanSD = (mean, sd) => number(mean) + " ± " + number(sd);
+  const auditCount = new Intl.NumberFormat("es-AR",{maximumFractionDigits:0});
+  for(const [level,rows] of audits){
+    const table=resultTable(["Indicador","Cantidad"],rows.map(([label,count])=>[label,auditCount.format(Number(count))]));
+    table.createCaption().textContent=level;
+    output.append(table);
+  }
   let chartIndex = 0;
   for (const [level, group] of groups) {
     const section = document.createElement("section");

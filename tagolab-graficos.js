@@ -29,6 +29,7 @@ function invalidateTagoPlot() {
   tagoPlotContexts=[];
   pf("custom-output").replaceChildren();
   pf("custom-status").textContent="";
+  pf("r-code").textContent="Generá un gráfico para ver su código R.";
   pf("custom").hidden=true;
 }
 function acceptTagoPlotResults(records, signature) {
@@ -55,7 +56,7 @@ function acceptTagoPlotResults(records, signature) {
   pf("custom").hidden=!tagoPlotContexts.length;
   setCatalogAxisOptions();
   updateTagoPlotContext();
-  if(plotCurrentContext())get("plot-r-code").textContent=buildCustomTagoPlot(plotCurrentContext());
+  pf("r-code").textContent="Generá un gráfico para ver su código R.";
 }
 function setCatalogAxisOptions() {
   const ctx=plotCurrentContext(); if(!ctx)return;
@@ -200,7 +201,7 @@ function scheduleTagoPlotPreview() {
   updateTagoPlotContext();
   const ctx=plotCurrentContext();
   if(!ctx)return;
-  get("plot-r-code").textContent=buildCustomTagoPlot(ctx);
+  if(tagoPlotMade)pf("custom-status").textContent="La vista de código y el .R conservan el último gráfico generado.";
   if(reasonTagoPlotBlocked())return;
   if(tagoPlotRunning){tagoPlotQueued=true;return;}
   if(!tagoPlotMade)return;
@@ -234,7 +235,6 @@ async function drawTagoPlotNow() {
   let engine,shelter,svg;
   try {
     const code=buildCustomTagoPlot(ctx);
-    get("plot-r-code").textContent=code;
     engine=await startR();
     shelter=await new engine.Shelter();
     const captured=await shelter.captureR(code,{withAutoprint:true,captureGraphics:true});
@@ -264,6 +264,7 @@ async function drawTagoPlotNow() {
       if(last?.kind==="Gráfico personalizado") last.code=code;
       else traceTago("Gráfico personalizado",code);
       tagoPlotMade=true;
+      pf("r-code").textContent=code;
       pf("custom-status").textContent=(messages.length?messages.join(" ")+" ":"") + plotHelpText;
     } finally { for(const img of bitmaps) img.close(); }
   } catch(err) {

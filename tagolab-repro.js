@@ -7,9 +7,10 @@ const resultSchemas={
  media:['Análisis/estrato','Tratamiento','Media (escala del modelo)','Letras (CLD)','Variable','Método','Alfa','DE','EE','IC inferior','IC superior','Media re-transformada','n'],
  supuesto:['Análisis/estrato','Prueba','gl','Estadístico','p','Alfa'],
  prueba:['Análisis/estrato','Prueba o efecto','gl','Estadístico','p','Alfa'],
- descriptivo:['Análisis/estrato','Grupo','n','Media','DE']
+ descriptivo:['Análisis/estrato','Grupo','n','Media','DE'],
+ auditoria:['Variable y alcance','Indicador','Cantidad']
 };
-const resultNumeric={anova:[2,3,4,5,6,7],mixto:[2,3,4,5,6],media:[2,6,7,8,9,10,11,12],supuesto:[2,3,4,5],prueba:[2,3,4,5],descriptivo:[2,3,4]};
+const resultNumeric={anova:[2,3,4,5,6,7],mixto:[2,3,4,5,6],media:[2,6,7,8,9,10,11,12],supuesto:[2,3,4,5],prueba:[2,3,4,5],descriptivo:[2,3,4],auditoria:[2]};
 let resultCsvFormat='semicolon';
 function resultCsv(type,records,format='semicolon') {
  const numeric=resultNumeric[type], head=resultSchemas[type], decimalComma=format!=='comma';
@@ -30,7 +31,7 @@ function setResultDownloads(records) {
  label.textContent='Formato del CSV (último análisis ejecutado)';
  format.append(new Option('Excel (Argentina): punto y coma, decimal con coma','semicolon'),new Option('Estándar: coma, decimal con punto','comma'));
  format.value=resultCsvFormat;format.addEventListener('change',()=>{resultCsvFormat=format.value;});label.append(format);wrap.append(label);
- for(const [type,title] of [['anova','CSV de ANOVA'],['mixto','CSV de efectos fijos'],['media','CSV de medias y letras'],['supuesto','CSV de supuestos'],['prueba','CSV de pruebas'],['descriptivo','CSV de descriptivos']]) {
+ for(const [type,title] of [['auditoria','CSV de auditoría de datos'],['anova','CSV de ANOVA'],['mixto','CSV de efectos fijos'],['media','CSV de medias y letras'],['supuesto','CSV de supuestos'],['prueba','CSV de pruebas'],['descriptivo','CSV de descriptivos']]) {
   if(!lastResultRecords.some(r=>r[0]===type))continue;
   const option=document.createElement('button');option.type='button';option.textContent=title;
   option.onclick=()=>downloadBlob('tagolab-'+type+'.csv',new Blob([resultCsv(type,lastResultRecords,resultCsvFormat)],{type:'text/csv;charset=utf-8'}));wrap.append(option);
@@ -96,7 +97,13 @@ async function buildTagoRepro(engine,hasTable,draft,plan=null) {
     vapply(campos[-c(1L,length(campos))],utils::URLdecode,"",USE.NAMES=FALSE)
   }
   filas <- lapply(marcas,parsear)
-  proteger <- function(x) ifelse(!is.na(x) & grepl("^[[:space:]]*[=+@-]|^[\\\\t\\\\r\\\\n]",x),paste0("'",x),x)
+  proteger <- function(x) {
+    espacios <- paste0("[[:space:]",intToUtf8(c(160L,8203L,65279L)),"]")
+    limpio <- trimws(x,which="left",whitespace=espacios)
+    riesgo <- substr(limpio,1L,1L) %in% c("=","+","@","-") |
+      substr(x,1L,1L) %in% intToUtf8(c(9L,13L,10L),multiple=TRUE)
+    ifelse(!is.na(x) & riesgo,paste0("'",x),x)
+  }
   for(tipo in names(.tagolab_esquemas)) {
     subset <- Filter(function(x) length(x)>0L && identical(x[1L],tipo),filas)
     if(!length(subset)) next
