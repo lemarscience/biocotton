@@ -7,7 +7,7 @@ const run = get("run");
 let enginePromise;
 let currentTable = false;
 let taskBusy = false;
-let tableColumns = [], tableClasses = [];
+let tableColumns = [], tableClasses = [], tableNumeric = [];
 let tableRows = 0, sheetPage = 0;
 const sheetSize = 20, sheetEdits = new Map();
 let imagePaths = [];
@@ -63,6 +63,7 @@ async function task(message, action) {
     run.disabled = !currentTable || !get("response").options.length || sheetEdits.size > 0;
     syncSheetButtons();
     get("download").disabled = !lastOutput;
+    get("download-csv").disabled = !lastResultRecords.length;
     taskBusy = false;
     syncStructureButtons();
     scheduleUnitPreview();
@@ -77,11 +78,13 @@ const example = [
       [soil,block,treatment,50 + s*8 + block + 4*t + ((t*block + s) % 5)].join(","))))
 ].join("\n");
 
-async function loadTable(engine, bytes, format) {
+async function loadTable(engine, bytes, format, filename) {
   await engine.FS.writeFile("/tmp/tagolab.csv", bytes);
   const csv = format === "semicolon" ? "read.csv2" : "read.csv";
-  return importTable(engine, `${csv}("/tmp/tagolab.csv", check.names = FALSE,
-      fileEncoding = "UTF-8-BOM", na.strings = c("", "NA", "ND"))`);
+  const expression = `${csv}("/tmp/tagolab.csv", check.names = FALSE,
+      fileEncoding = "UTF-8-BOM", na.strings = c("", "NA", "ND"))`;
+  await importTable(engine,expression);
+  await startTagoTrace(engine,{kind:filename?"csv":"example",file:filename,format,expression:expression.replace('"/tmp/tagolab.csv"',"archivo_original")});
 }
 
 async function importTable(engine, expression, structure) {
@@ -100,16 +103,18 @@ async function importTable(engine, expression, structure) {
   const columns = metadata.slice(1, 1 + count);
   tableColumns = columns;
   tableClasses = metadata.slice(1 + 2 * count);
+  tableNumeric = metadata.slice(1 + count, 1 + 2 * count).map(type => type === "numeric");
   tableRows = Number(metadata[0]);
   sheetPage = structure ? Math.max(0, Math.min(structure.page, Math.ceil(tableRows / sheetSize) - 1)) : 0;
   sheetEdits.clear();
   for (const id of [...choices, "factor", "plot-id", "unit-column"]) {
     const select = get(id);
     select.replaceChildren();
-    if (["factor", "plot-id", "unit-column"].includes(id)) select.add(new Option("Elegí una columna", ""));
+    if (["factor", "plot-id", "unit-column", "response"].includes(id)) select.add(new Option("Elegí una columna", ""));
     if (id === "block" || id === "stratum") select.add(new Option(id === "block" ? "Sin bloque" : "Sin separar", ""));
     columns.forEach((column,index) => {
-      if (id !== "response" || metadata[1+count+index] === "numeric") select.add(new Option(column, String(index+1)));
+      const hint = id === "response" && !tableNumeric[index] ? " (no numérica)" : "";
+      select.add(new Option(column + hint, String(index+1)));
     });
     const suggested = {treatment:"tratamiento",block:"bloque"}[id];
     const match = columns.findIndex(column => column.trim().toLowerCase() === suggested);
@@ -119,9 +124,9 @@ async function importTable(engine, expression, structure) {
   get("unit-aggregate").checked = false;
   get("method").onchange();
   const reserved = new Set(choices.slice(1).map(id => get(id).value));
-  const response = Array.from(get("response").options).find(option => !reserved.has(option.value));
+  const response = Array.from(get("response").options).find(option => tableNumeric[Number(option.value)-1] && !reserved.has(option.value));
   if (response) get("response").value = response.value;
-  get("batch").replaceChildren(...Array.from(get("response").options, option => {
+  get("batch").replaceChildren(...Array.from(get("response").options).filter(option => tableNumeric[Number(option.value)-1]).map(option => {
     const label = document.createElement("label");
     const input = document.createElement("input");
     input.type = "checkbox";
@@ -131,6 +136,7 @@ async function importTable(engine, expression, structure) {
   }));
   get("batch-count").textContent = "";
   get("batch").closest("details").open = false;
+  preflightStatus.hidden = true;
   if (structure) restoreSheetAnalysis(structure.state);
   currentTable = true;
   get("data-status").textContent = metadata[0] + " filas · " + count + " columnas";
@@ -226,7 +232,9 @@ get("sheet-apply").onclick = () => task("Validando cambios de la tabla…", asyn
     }
     return `copia[[${col}]][${row}] <- ${literal}`;
   });
-  await engine.evalRVoid('datos <- local({ copia <- datos;\n' + values.join('\n') + '\ncopia })');
+  const editCode = 'datos <- local({ copia <- datos;\n' + values.join('\n') + '\ncopia })';
+  await engine.evalRVoid(editCode);
+  traceTago("Edición de celdas aplicada",editCode);
   sheetEdits.clear();
   await renderSheet(engine);
   get("sheet-status").textContent = "Cambios aplicados a la tabla de esta sesión.";
@@ -280,6 +288,7 @@ function editSheetStructure(expression, message, page = sheetPage, after) {
   task("Actualizando la tabla…", async engine => {
     try { await importTable(engine,expression,{state,page}); }
     catch (error) { get("sheet-status").textContent = error.message; throw error; }
+    traceTago(message,"datos <- "+expression);
     after?.();
     get("data-status").textContent += " · editada en sesión";
     get("sheet-status").textContent = message;
@@ -396,10 +405,12 @@ get("load").onclick = () => {
     if (isExcel(file)) {
       const path = await prepareWorkbook(engine, file);
       const sheet = get("sheet").value;
-      await importTable(engine, `as.data.frame(readxl::read_excel(${rString(path)}, sheet = ${rString(sheet)}, na = c("", "NA", "ND"), .name_repair = "minimal"))`);
+      const expression = `as.data.frame(readxl::read_excel(${rString(path)}, sheet = ${rString(sheet)}, na = c("", "NA", "ND"), .name_repair = "minimal"))`;
+      await importTable(engine,expression);
+      await startTagoTrace(engine,{kind:"excel",file:file.name,sheet,expression:expression.replace(rString(path),"archivo_original")});
       get("data-status").textContent += " · " + sheet;
     } else {
-      await loadTable(engine, new Uint8Array(await file.arrayBuffer()), get("format").value);
+      await loadTable(engine, new Uint8Array(await file.arrayBuffer()), get("format").value, file.name);
     }
   });
 };
@@ -476,6 +487,7 @@ get("method").onchange = () => {
   }
   get("plot-id-field").hidden = !(split || repeated);
   get("plot-id").required = split || repeated;
+  get("fixed-effects-field").hidden = !repeated;
   get("factor-label").textContent = repeated ? "Momento de medición" : "Segundo factor (B)";
   get("plot-id-label").textContent = repeated ? "Identificador de la unidad medida" : "Identificador de parcela principal";
   get("unit-help").textContent = repeated ? "Una fila por unidad y momento. El momento se modela como categoría." :
@@ -489,7 +501,34 @@ get("batch").onchange = () => {
   get("batch-count").textContent = total ? "(" + total + ")" : "";
 };
 
+const responseValidationR = "validar_blancos <- function(x) !is.na(x) & !nzchar(trimws(x,whitespace=\"[[:space:]\\u00a0\\u200b\\ufeff]\"))\nvalidar_respuesta <- function(x, nombre) {\n  if (is.numeric(x) && !is.complex(x) && is.null(dim(x)) && !inherits(x,c(\"Date\",\"POSIXt\",\"difftime\"))) return(x)\n  filas <- which(!is.na(x)); z <- as.character(x)\n  numero <- grepl(\"^[+-]?([0-9]+([.,][0-9]*)?|[.,][0-9]+)([eE][+-]?[0-9]+)?$\",z)\n  prioritarias <- filas[!numero[filas]]\n  muestra <- if(length(prioritarias)) prioritarias else filas\n  detalle <- if(length(muestra)) paste0(\" Filas a revisar: \",paste(head(muestra,8L),collapse=\", \"),if(length(muestra)>8L) \", …\" else \"\",\".\") else \" No hay valores numéricos ingresados.\"\n  stop(paste0(\"La respuesta «\",nombre,\"» debe ser numérica.\",detalle,\" Revisá textos, espacios invisibles y el separador decimal (un número guardado como texto no se convierte automáticamente).\"),call.=FALSE)\n}\n";
+const replicateValidationR = "revisar_replicas <- function(grupo, factorial=FALSE) {\n  revisar <- function(secciones, etiqueta) {\n    if (!length(secciones)) return(character())\n    n <- vapply(secciones,function(g) length(unique(g$clave_unidad)),integer(1))\n    constante <- vapply(secciones,function(g) nrow(g)>=2L && length(unique(g$y))==1L,logical(1))\n    c(paste0(\"Réplicas independientes por \",etiqueta,\": \",paste(sprintf(\"%s = %d\",names(n),n),collapse=\"; \"),\".\"),\n      if(any(n<2L)) paste0(\"Atención: menos de dos réplicas independientes en \",paste(names(n)[n<2L],collapse=\", \"),\". Revisá la unidad y el diseño.\"),\n      if(any(constante & n>=2L)) paste0(\"Atención: varianza observada cero en \",paste(names(n)[constante & n>=2L],collapse=\", \"),\". Revisá los datos y los supuestos antes de interpretar.\"))\n  }\n  if (!nrow(grupo)) return(character())\n  a <- revisar(split(grupo,grupo$tratamiento,drop=TRUE),\"tratamiento\")\n  b <- if(factorial) revisar(split(grupo,interaction(grupo$tratamiento,grupo$factorB,drop=TRUE,sep=\" × \"),drop=TRUE),\"combinación A × B\")\n  c(a,b)\n}\n";
+
+const preflightStatus = document.createElement("p");
+preflightStatus.id = "lab-preflight";
+preflightStatus.hidden = true;
+preflightStatus.setAttribute("role", "status");
+preflightStatus.style.whiteSpace = "pre-line";
+run.before(preflightStatus);
+get("form").addEventListener("change", () => { preflightStatus.hidden = true; });
+async function reviewModelInputs(engine,responses) {
+  preflightStatus.hidden = true;
+  const messages = [];
+  for (const response of responses) {
+    if (!Number.isSafeInteger(response) || response < 1 || response > tableColumns.length) throw new Error("Elegí una columna como variable respuesta.");
+    if (!tableNumeric[response-1]) await engine.evalRVoid("local({"+responseValidationR+"; validar_respuesta(datos[["+response+"]],names(datos)["+response+"]); invisible(NULL) })");
+    const obj = await engine.evalR(analysisScript(response,responses.length>1,"preflight"));
+    let notes;
+    try { notes = await obj.toArray(); } finally { await engine.destroy(obj); }
+    messages.push(tableColumns[response-1]+": "+notes.join("\n"));
+  }
+  preflightStatus.textContent = messages.join("\n\n");
+  preflightStatus.hidden = false;
+}
+
 function analysisScript(response, batch, preview = false) {
+  const countOnly = preview === true;
+  const preflight = preview === "preflight";
   const indexes = choices.map(id => Number(get(id).value));
   indexes[0] = response;
   const [, treatment, block, stratum] = indexes;
@@ -512,16 +551,38 @@ function analysisScript(response, batch, preview = false) {
   const selected = indexes.filter(Boolean);
   if (new Set(selected).size !== selected.length) throw new Error("Elegí columnas diferentes para la variable, el tratamiento, el bloque y la condición.");
   const preparation = `
-  condicion <- ${stratum ? "factor(datos[[" + stratum + "]])" : 'factor(rep("Todos los registros", nrow(datos)))'}
-  tabla <- data.frame(y = datos[[${response}]], tratamiento = factor(datos[[${treatment}]]),
-    bloque = ${block ? "factor(datos[[" + block + "]])" : "1L"},
-    factorB = ${factor ? "factor(datos[[" + factor + "]])" : "1L"},
-    parcela = ${plotId ? "factor(datos[[" + plotId + "]])" : "1L"}, condicion)
+  ${responseValidationR}
+  respuesta <- validar_respuesta(datos[[${response}]], names(datos)[${response}])
+  categoria <- function(x) {
+    if (is.factor(x)) x <- as.character(x)
+    if (is.character(x)) x[validar_blancos(x)] <- NA_character_
+    factor(x)
+  }
+  condicion <- ${stratum ? "categoria(datos[[" + stratum + "]])" : 'factor(rep("Todos los registros", nrow(datos)))'}
+  tabla <- data.frame(y = respuesta, tratamiento = categoria(datos[[${treatment}]]),
+    bloque = ${block ? "categoria(datos[[" + block + "]])" : "1L"},
+    factorB = ${factor ? "categoria(datos[[" + factor + "]])" : "1L"},
+    parcela = ${plotId ? "categoria(datos[[" + plotId + "]])" : "1L"}, condicion)
   tabla$fila <- seq_len(nrow(datos))
-  tabla <- tabla[complete.cases(tabla) & is.finite(tabla$y), , drop = FALSE]
+  tabla$clave_unidad <- as.character(tabla$fila)
+  fallas <- list(!is.finite(respuesta), is.na(tabla$tratamiento))
+  ${block ? "fallas <- c(fallas,list(is.na(tabla$bloque)))" : ""}
+  ${stratum ? "fallas <- c(fallas,list(is.na(tabla$condicion)))" : ""}
+  ${factor ? "fallas <- c(fallas,list(is.na(tabla$factorB)))" : ""}
+  ${unitColumn ? `origen <- as.character(datos[[${unitColumn}]])
+  origen[validar_blancos(origen)] <- NA_character_
+  origen <- trimws(origen)
+  fallas <- c(fallas,list(is.na(origen)))` : ""}
+  names(fallas) <- names(datos)[c(${[response,treatment,block,stratum,factor,unitColumn].filter(Boolean).join(",")})]
+  por_columna <- vapply(fallas,sum,integer(1))
+  faltantes <- Reduce(function(a,b) a | b, fallas)
+  tabla <- tabla[!faltantes,,drop=FALSE]
+  niveles_sin_datos <- setdiff(levels(tabla$tratamiento), unique(as.character(tabla$tratamiento)))
+  detalle_faltantes <- paste(sprintf("%s: %d",names(por_columna)[por_columna>0],por_columna[por_columna>0]),collapse="; ")
+  nota_faltantes <- sprintf("Validación antes del ajuste: %d registros válidos de %d; %d excluidos por NA, valores no finitos o campos del modelo incompletos.%s", nrow(tabla),nrow(datos),sum(faltantes),if(nzchar(detalle_faltantes)) paste0(" Faltantes por columna (pueden coincidir): ",detalle_faltantes,".") else "")
+  if(length(niveles_sin_datos)) nota_faltantes <- paste0(nota_faltantes," Tratamientos sin réplicas válidas: ",paste(niveles_sin_datos,collapse=", "),".")
   n_registros_validos <- nrow(tabla)
   ${unitColumn ? `
-  origen <- trimws(as.character(datos[[${unitColumn}]]))
   ${unitMode === "row" ? `
   origen <- toupper(origen)
   patron <- ${block ? '"^([0-9]*)([A-Z]+)[0-9]+$"' : '"^([0-9]+)([A-Z]+)[0-9]+$"'}
@@ -539,6 +600,7 @@ function analysisScript(response, batch, preview = false) {
   if (any(is.na(id) | !nzchar(id))) stop("Hay registros válidos sin ID de unidad experimental.")
   bloque_id <- as.character(tabla$bloque)
   clave <- paste0(nchar(bloque_id), ":", bloque_id, id)
+  tabla$clave_unidad <- clave
   n_unidades <- length(unique(clave))
   ${split || repeated ? `
   unidades <- unique(data.frame(clave, tratamiento=tabla$tratamiento, condicion=tabla$condicion))
@@ -549,7 +611,7 @@ function analysisScript(response, batch, preview = false) {
   compatibles <- vapply(miembros, function(i)
     nrow(unique(tabla[i, c("tratamiento","factorB","condicion"), drop=FALSE])) == 1L, logical(1))
   if (any(!compatibles)) stop("Una misma unidad tiene tratamientos, factores o estratos distintos. Revisá el ID o el tipo de diseño.")
-  ${preview ? "" : `
+  ${countOnly ? "" : `
   if (any(lengths(miembros)>1L) && !${aggregateUnits ? "TRUE" : "FALSE"})
     stop("Hay submuestras con el mismo ID. Confirmá el promedio o elegí la unidad correcta.")
   tabla$n_submuestras <- rep(1L, nrow(tabla))
@@ -563,9 +625,16 @@ function analysisScript(response, batch, preview = false) {
   }
   `}
   ` : ""}
-  ${preview ? (unitColumn ? "c(n_registros_validos, n_unidades, length(miembros), as.integer(any(lengths(miembros)>1L)))" : "c(n_registros_validos, n_registros_validos, n_registros_validos, 0L)") : ""}
+  ${countOnly ? (unitColumn ? "c(n_registros_validos, n_unidades, length(miembros), as.integer(any(lengths(miembros)>1L)))" : "c(n_registros_validos, n_registros_validos, n_registros_validos, 0L)") : ""}
 `;
-  if (preview) return `local({${preparation}})`;
+  if (countOnly) return `local({${preparation}})`;
+  if (preflight) return `local({${preparation}
+  ${replicateValidationR}
+  bloques <- split(tabla, tabla$condicion, drop=TRUE)
+  avisos <- unlist(Map(function(g,n) c(paste0(n,":"),revisar_replicas(g,${factor ? "TRUE" : "FALSE"})),bloques,names(bloques)),use.names=FALSE)
+  c(nota_faltantes,avisos)
+  })`;
+  const fixed = ({interaction:"tratamiento * factorB",additive:"tratamiento + factorB",time:"factorB",treatment:"tratamiento"})[get("fixed-effects").value] || "tratamiento * factorB";
   const alpha = Number(get("alpha").value);
   const transformation = {
     sqrt: ["sqrt(x + 0.5)", "x < -0.5"],
@@ -613,8 +682,86 @@ function analysisScript(response, batch, preview = false) {
   graficos_publicables <- requireNamespace("ggplot2", quietly=TRUE) &&
     (requireNamespace("svglite", quietly=TRUE) || capabilities("cairo"))
   ${preparation}
+  ${replicateValidationR}
+  cat(nota_faltantes, "\\n")
+  emitir("aviso",nivel,nota_faltantes)
+  inversa <- function(x) ${({sqrt:"x^2 - 0.5",log:"expm1(x)",asin:"sin(x)^2",percent:"100 * sin(x)^2"})[get("transform").value] || "NA_real_"}
+  diagnostico_panel <- function(ajustados,residuos,titulo_diag="") {
+    ok <- is.finite(ajustados) & is.finite(residuos)
+    if(sum(ok)<2) return(invisible(NULL))
+    op <- par(mfrow=c(1,2),mar=c(4,4,4,1)); on.exit(par(op))
+    plot(ajustados[ok],residuos[ok],pch=19,col="#24688a",main="Residuos vs. ajustados",xlab="Valores ajustados",ylab="Residuos",sub=titulo_diag)
+    abline(h=0,lty=2)
+    qqnorm(residuos[ok],main="Q-Q normal de residuos",pch=19,col="#24688a")
+    if(length(unique(residuos[ok]))>1) qqline(residuos[ok])
+  }
+  presentar_medias <- function(grupos, letras, metodo, destino, mse=NA_real_, gl=NA_real_, dibujar=FALSE) {
+    grupos <- grupos[order(vapply(grupos,mean,numeric(1)),decreasing=TRUE)]
+    n <- lengths(grupos); m <- vapply(grupos,mean,numeric(1)); de <- vapply(grupos,sd,numeric(1))
+    ee <- if(is.finite(mse) && is.finite(gl) && gl>0) sqrt(mse/n) else de/sqrt(n)
+    grados <- if(is.finite(gl) && gl>0) rep(gl,length(n)) else ifelse(n>=2,n-1,NA_real_)
+    crit <- qt(1-${alpha}/2,grados)
+    cld <- if(length(letras)) unname(letras[names(grupos)]) else rep("—",length(n))
+    aprox <- rep_len(inversa(m),length(m)); inf <- m-ee*crit; sup <- m+ee*crit
+    cat("\\n",metodo," · ",destino,"\\n",sep="")
+    print(data.frame(n=n,Media=m,EE=ee,IC_inferior=inf,IC_superior=sup,CLD=cld${transformation ? ", Aproximada_original=aprox" : ""}))
+    cat("IC marginales de cada media: nivel ",100*(1-${alpha}),"%. No son IC simultáneos de las diferencias.\\n",sep="")
+    if(length(letras)) cat("Compartir letra no demuestra equivalencia.\\n")
+    for(j in seq_along(m)) emitir("media",destino,names(grupos)[j],m[j],cld[j],variable,metodo,${alpha},de[j],ee[j],inf[j],sup[j],aprox[j],n[j])
+    if(!dibujar) return(invisible(NULL))
+    error <- ifelse(is.finite(ee),ee,0)
+    dat <- data.frame(grupo=factor(names(m),levels=names(m)),media=unname(m),ee=unname(error),letra=ifelse(is.na(cld)|cld=="—","",cld))
+    if(graficos_publicables) {
+      g <- ggplot2::ggplot(dat,ggplot2::aes(grupo,media)) + ggplot2::geom_col(width=.62,fill="#24688a") +
+        ggplot2::geom_errorbar(ggplot2::aes(ymin=media-ee,ymax=media+ee),width=.2) +
+        ggplot2::geom_text(ggplot2::aes(y=media+ee,label=letra),vjust=-.6) +
+        ggplot2::scale_y_continuous(expand=ggplot2::expansion(mult=c(.07,.19))) +
+        ggplot2::labs(title="Medias por tratamiento",subtitle=paste("Barras de error: ± EE ·",metodo),x=NULL,y=variable) +
+        ggplot2::theme_minimal(base_size=12)
+      exportar_grafico(g,"Medias ± EE y letras",destino)
+    } else {
+      lim <- range(c(0,m-error,m+error)); margen <- max(.12*diff(lim),.5)
+      pos <- barplot(m,names.arg=names(m),col="#24688a",ylim=lim+c(-margen,margen),main="Medias por tratamiento",ylab=variable,sub=paste("Barras: ± EE ·",metodo))
+      ok <- error>0
+      if(any(ok)) arrows(pos[ok],m[ok]-error[ok],pos[ok],m[ok]+error[ok],angle=90,code=3,length=.05)
+      text(pos,m+error,dat$letra,pos=3)
+    }
+  }
+  interaccion_publicacion <- function(grupo,letras=NULL) {
+    celdas <- stats::aggregate(y ~ tratamiento + factorB,grupo,function(x)c(media=mean(x),ee=sd(x)/sqrt(length(x))))
+    dat <- data.frame(tratamiento=celdas$tratamiento,nivelB=celdas$factorB,media=celdas$y[,"media"],ee=celdas$y[,"ee"])
+    dat$letra <- if(is.null(letras)) "" else unname(letras[paste(dat$tratamiento,dat$nivelB,sep=" × ")]); dat$letra[is.na(dat$letra)] <- ""
+    if(graficos_publicables) {
+      pos <- ggplot2::position_dodge(.21)
+      g <- ggplot2::ggplot(dat,ggplot2::aes(nivelB,media,colour=tratamiento,group=tratamiento)) +
+        ggplot2::geom_line(position=pos,linewidth=.65) + ggplot2::geom_point(position=pos,size=2) +
+        ggplot2::geom_errorbar(ggplot2::aes(ymin=media-ee,ymax=media+ee),position=pos,width=.12,na.rm=TRUE) +
+        ggplot2::geom_text(ggplot2::aes(y=media+ifelse(is.na(ee),0,ee),label=letra),position=pos,vjust=-.65) +
+        ggplot2::scale_y_continuous(expand=ggplot2::expansion(mult=c(.07,.17))) +
+        ggplot2::labs(title="Interacción de tratamientos",subtitle="Barras de error: ± EE muestral por combinación",x=names(datos)[${factor}],y=variable,colour=names(datos)[${treatment}]) +
+        ggplot2::theme_minimal(base_size=12)
+      exportar_grafico(g,"Interacción ± EE",nivel)
+    } else {
+      x <- as.integer(dat$nivelB); colores <- hcl.colors(nlevels(dat$tratamiento),"Dark 3")
+      error <- ifelse(is.finite(dat$ee),dat$ee,0); lim <- range(c(dat$media-error,dat$media+error)); margen <- max(.15*diff(lim),.05)
+      plot(x,dat$media,type="n",xaxt="n",ylim=lim+c(-margen,margen),main="Interacción de tratamientos",xlab=names(datos)[${factor}],ylab=variable,sub="Barras: ± EE muestral por combinación")
+      axis(1,seq_len(nlevels(dat$nivelB)),levels(dat$nivelB))
+      for(j in seq_len(nlevels(dat$tratamiento))) {
+        i <- which(as.integer(dat$tratamiento)==j); i <- i[order(x[i])]
+        xj <- x[i]+(j-(nlevels(dat$tratamiento)+1)/2)*.035
+        lines(xj,dat$media[i],col=colores[j],type="b",pch=19)
+        ok <- error[i]>0
+        if(any(ok)) arrows(xj[ok],dat$media[i[ok]]-error[i[ok]],xj[ok],dat$media[i[ok]]+error[i[ok]],angle=90,code=3,length=.04,col=colores[j])
+        text(xj,dat$media[i]+error[i],dat$letra[i],pos=3,col=colores[j])
+      }
+      legend("topleft",levels(dat$tratamiento),col=colores,pch=19,lty=1,bty="n",cex=.8)
+    }
+  }
   ajuste <- function(grupo) {
     grupo <- droplevels(grupo)
+    for (aviso in revisar_replicas(grupo,${factor ? "TRUE" : "FALSE"})) {
+      cat(aviso, "\\n"); emitir("aviso",nivel,aviso)
+    }
     ${unitMode || unitColumn ? `
     n_registros <- ${unitColumn ? "sum(grupo$n_submuestras)" : "nrow(grupo)"}
     nota_unidades <- sprintf("%d registros válidos · %d ${split || repeated ? "observaciones por unidad y nivel" : "unidades experimentales"}${unitColumn ? "" : " (cada registro es independiente)"}", n_registros, nrow(grupo))
@@ -623,7 +770,9 @@ function analysisScript(response, batch, preview = false) {
     ` : ""}
     ${transformation ? `x <- grupo$y
     if (any(${transformation[1]})) stop("Hay valores fuera del dominio de la transformación elegida.")
-    grupo$y <- ${transformation[0]}` : ""}
+    grupo$y <- ${transformation[0]}
+    nota_escala <- "El modelo, las comparaciones y los IC usan la escala transformada. La media retransformada es una estimación puntual aproximada, no la media aritmética observada; no se aplica corrección de sesgo."
+    cat(nota_escala,"\\n"); emitir("aviso",nivel,nota_escala)` : ""}
     agrupacion <- ${factor ? 'interaction(grupo$tratamiento, grupo$factorB, sep=" × ", drop=TRUE)' : 'grupo$tratamiento'}
     muestras <- split(grupo$y, agrupacion)
     ${method === "descriptive" ? "" : 'if (nlevels(grupo$tratamiento) < 2) stop("Se requieren al menos dos tratamientos.")'}
@@ -645,7 +794,8 @@ function analysisScript(response, batch, preview = false) {
         ggplot2::theme(axis.text.x=ggplot2::element_text(angle=30,hjust=1))
       exportar_grafico(distribucion,"Diagrama de caja con observaciones",nivel)
     }
-    ${method === "descriptive" ? "return(invisible(NULL))" : ""}
+    ${method === "descriptive" ? 'presentar_medias(muestras,NULL,"Medias descriptivas",nivel,dibujar=TRUE); return(invisible(NULL))' : ""}
+    ${block && (split || repeated) ? 'if(nlevels(grupo$bloque)<2L) stop("Se requieren al menos dos bloques con registros válidos.")' : ""}
     ${repeated ? `
     grupo$unidad <- interaction(grupo$bloque,grupo$parcela,drop=TRUE)
     unidades <- unique(grupo[c("unidad","tratamiento")])
@@ -656,7 +806,10 @@ function analysisScript(response, batch, preview = false) {
       stop("Se necesitan al menos dos unidades por tratamiento y mediciones repetidas dentro de las unidades.")
     contrasts(grupo$tratamiento) <- contr.sum(nlevels(grupo$tratamiento))
     contrasts(grupo$factorB) <- contr.sum(nlevels(grupo$factorB))
-    mixto <- nlme::lme(y ~ ${block ? "bloque + " : ""}tratamiento * factorB, random=~1|unidad, data=grupo)
+    formula_fija <- y ~ ${block ? "bloque + " : ""}${fixed}
+    mixto <- nlme::lme(formula_fija, random=~1|unidad, data=grupo, method="REML", na.action=na.fail)
+    detalle_mixto <- paste0("nlme::lme (REML); fijos: ",paste(deparse(formula_fija),collapse=" "), "; intercepto aleatorio por ${block ? "unidad dentro de bloque (IDs anidados)" : "unidad"}; varianza residual constante. Pruebas F marginales, grados de libertad del denominador por contención de nlme (no Satterthwaite ni Kenward–Roger).")
+    cat(detalle_mixto,"\\n"); emitir("aviso",nivel,detalle_mixto)
     pruebas <- anova(mixto,type="marginal")
     print(pruebas)
     print(nlme::VarCorr(mixto))
@@ -666,10 +819,9 @@ function analysisScript(response, batch, preview = false) {
       emitir("mixto",nivel,etiqueta,pruebas[efecto,"numDF"],pruebas[efecto,"denDF"],
         pruebas[efecto,"F-value"],pruebas[efecto,"p-value"],${alpha})
     }
-    emitir("aviso",nivel,"Modelo mixto con intercepto aleatorio por unidad y varianza residual constante. Consultá los gráficos de residuos normalizados.")
     residuos <- residuals(mixto,type="normalized")
-    plot(fitted(mixto),residuos,main=paste("Residuos normalizados ·",nivel),xlab="Ajustados",ylab="Residuos"); abline(h=0,lty=2)
-    qqnorm(residuos,main=paste("Q–Q de residuos ·",nivel)); qqline(residuos)
+    diagnostico_panel(fitted(mixto),residuos,"Modelo mixto · residuos normalizados")
+    interaccion_publicacion(grupo)
     return(invisible(NULL))
     ` : ""}
     ${split ? `
@@ -683,15 +835,25 @@ function analysisScript(response, batch, preview = false) {
       stop("El análisis requiere parcelas principales balanceadas por bloque y factor A.")
     if (nrow(unidades) <= nlevels(grupo$tratamiento) + length(unique(grupo$bloque)) - 1)
       stop("Faltan grados de libertad para estimar el error de parcela principal.")
-    modelo <- aov(y ~ ${block ? "bloque + " : ""}tratamiento * factorB + Error(unidad), data=grupo)
-    print(summary(modelo))
-    estratos <- summary(modelo)
-    for (j in seq_along(estratos)) {
-      nombre <- if (names(estratos)[j] == "Error: unidad") "Parcela principal" else "Subparcela"
+    modelo <- aov(y ~ tratamiento * factorB + Error(${block ? "bloque/parcela" : "parcela"}),data=grupo)
+    cat("Parcelas divididas: y ~ tratamiento * factorB + Error(${block ? "bloque/parcela" : "parcela"})\\n")
+    estratos <- summary(modelo); print(estratos)
+    for(j in seq_along(estratos)) {
+      nombre <- if(names(estratos)[j] == "Error: Within") "Subparcela" else if(names(estratos)[j] == "Error: bloque") "Bloque" else "Parcela principal"
       registrar_anova(estratos[[j]][[1]],nivel,nombre)
     }
-    emitir("aviso",nivel,"Parcelas divididas balanceadas. Los factores usan términos de error distintos según la unidad experimental.")
-    boxplot(muestras, main=paste("Parcelas divididas ·", nivel), ylab=variable, col="#cae0ee")
+    nota_split <- "Parcela principal y subparcela tienen errores distintos. Medias ± EE descriptivo por combinación. Sin letras: no se aplicó un post hoc entre estratos."
+    cat(nota_split,"\\n"); emitir("aviso",nivel,nota_split)
+    medias_parcela <- aggregate(y ~ unidad + bloque + tratamiento,grupo,mean)
+    diagnostico_principal <- lm(y ~ ${block ? "bloque + " : ""}tratamiento,medias_parcela)
+    diagnostico_subparcela <- lm(y ~ unidad + factorB + tratamiento:factorB,grupo)
+    diagnostico_panel(fitted(diagnostico_principal),residuals(diagnostico_principal),"Parcela principal · medias por parcela")
+    diagnostico_panel(fitted(diagnostico_subparcela),residuals(diagnostico_subparcela),"Subparcela · residuos dentro de parcela")
+    for(b in levels(grupo$factorB)) {
+      sub <- droplevels(grupo[grupo$factorB==b,])
+      presentar_medias(split(sub$y,sub$tratamiento),NULL,"Medias descriptivas",paste(nivel,"· B =",b))
+    }
+    interaccion_publicacion(grupo)
     return(invisible(NULL))
     ` : ""}
     if (${method === "kruskal" ? "TRUE" : "FALSE"}) {
@@ -773,33 +935,27 @@ function analysisScript(response, batch, preview = false) {
     }
     ${method === "factorial" ? `
     p_interaccion <- tabla_anova["tratamiento:factorB","Pr(>F)"]
-    if (is.finite(p_interaccion) && p_interaccion < ${alpha}) {
-      emitir("aviso",nivel,"Interacción significativa. Se compara el factor A dentro de cada nivel de B.")
-      conteos <- table(grupo$bloque,grupo$tratamiento,grupo$factorB)
-      error_medio <- deviance(modelo)/df.residual(modelo)
-      if (length(unique(as.vector(conteos))) != 1L || error_medio <= 0) {
-        emitir("aviso",nivel,"El desglose con Tukey requiere un factorial balanceado y error residual positivo.")
-        efectos <- aggregate(y ~ tratamiento + factorB, data=grupo,
-          FUN=function(x) c(media=mean(x), DE=sd(x)))
-        for (j in seq_len(nrow(efectos)))
-          emitir("media",paste(nivel,"· B =",efectos$factorB[j]),efectos$tratamiento[j],
-            efectos$y[j,"media"],"—",variable,"Medias descriptivas",${alpha},efectos$y[j,"DE"])
-      } else {
-        for (b in levels(grupo$factorB)) {
-          sub <- droplevels(grupo[grupo$factorB == b, ])
-          grupos <- agricolae::HSD.test(sub$y,sub$tratamiento,df.residual(modelo),
-            error_medio,alpha=${alpha},group=TRUE)$groups
-          destino <- paste(nivel,"· B =",b)
-          cat("\\nTukey por nivel de B:", b, "\\n"); print(grupos)
-          emitir("aviso",destino,"Tukey compara pares de A dentro de este nivel de B y usa el error residual del modelo completo.")
-          desvios <- tapply(sub$y,sub$tratamiento,sd)
-          for (j in seq_len(nrow(grupos)))
-            emitir("media",destino,rownames(grupos)[j],grupos[j,1],grupos$groups[j],variable,"Tukey",${alpha},desvios[rownames(grupos)[j]])
-        }
+    conteos <- table(grupo$bloque,grupo$tratamiento,grupo$factorB)
+    error_medio <- deviance(modelo)/df.residual(modelo)
+    comparar <- is.finite(p_interaccion) && p_interaccion < ${alpha} && length(unique(as.vector(conteos)))==1L && error_medio>0
+    if(!comparar) emitir("aviso",nivel,"Medias por combinación sin letras. El desglose Tukey requiere interacción significativa, diseño balanceado y error residual positivo.")
+    letras_interaccion <- character()
+    for(b in levels(grupo$factorB)) {
+      sub <- droplevels(grupo[grupo$factorB==b,]); destino <- paste(nivel,"· B =",b); letras <- NULL
+      if(comparar) {
+        l <- agricolae::HSD.test(sub$y,sub$tratamiento,df.residual(modelo),error_medio,alpha=${alpha},group=TRUE)$groups
+        letras <- setNames(as.character(l$groups),rownames(l))
+        letras_interaccion[paste(names(letras),b,sep=" × ")] <- letras
+        emitir("aviso",destino,"Tukey dentro de este nivel de B; ajuste de pares por nivel, no entre niveles.")
       }
+      presentar_medias(split(sub$y,sub$tratamiento),letras,if(comparar) "Tukey" else "Medias descriptivas",destino,
+        if(comparar) error_medio else NA_real_,if(comparar) df.residual(modelo) else NA_real_)
     }
+    interaccion_publicacion(grupo,if(length(letras_interaccion)) letras_interaccion else NULL)
     ` : ""}
     residuos <- residuals(modelo)
+    diagnostico_panel(fitted(modelo),residuos)
+    p_shapiro <- NA_real_
     cat("\\nSupuestos del ANOVA · alfa = ${alpha}\\n")
     informar <- function(nombre, estadistico, p) {
       emitir("supuesto",nivel,nombre,"",estadistico,p,${alpha})
@@ -808,6 +964,7 @@ function analysisScript(response, batch, preview = false) {
     }
     if (length(residuos) >= 3L && length(residuos) <= 5000L && sd(residuos) > 0) {
       normalidad <- shapiro.test(residuos)
+      p_shapiro <- normalidad$p.value
       informar("Shapiro-Wilk de residuos · W", normalidad$statistic, normalidad$p.value)
     } else {
       cat("Shapiro-Wilk: se requieren de 3 a 5000 residuos con variación.\\n")
@@ -826,49 +983,28 @@ function analysisScript(response, batch, preview = false) {
       emitir("aviso",nivel,"Levene no disponible. Revisá la dispersión y el tamaño de los grupos.")
     }
 
-    ${comparison ? `
-    cat("\\nComparación de medias · ${comparison[1]} · alfa = ${alpha}\\n")
-    p_tratamiento <- anova(modelo)["tratamiento","Pr(>F)"]
-    if (deviance(modelo) <= 0 || !is.finite(p_tratamiento)) {
-      cat("La comparación requiere varianza residual positiva.\\n")
-    } else if (${block ? 'length(unique(as.vector(table(grupo$bloque, grupo$tratamiento)))) != 1L' : 'FALSE'}) {
-      cat("La comparación de estas medias requiere igual número de observaciones en cada combinación de bloque y tratamiento.\\n")
-    } else if (${method === "lsd" ? `p_tratamiento > ${alpha}` : 'FALSE'}) {
-      cat("LSD protegido: el ANOVA del tratamiento no es significativo.\\n")
-    } else {
-      grupos <- agricolae::${comparison[0]}(modelo, "tratamiento", alpha=${alpha}, group=TRUE)$groups
-      if (!is.null(grupos)) {
-        print(grupos)
-        cat("Los tratamientos con alguna letra en común no difieren según esta prueba.\\n")
-        letras <- as.character(grupos[rownames(resumen),"groups"])
-        for (j in seq_along(medias))
-          emitir("media",nivel,names(muestras)[j],medias[j],letras[j],variable,"${comparison[1]}",${alpha},resumen[j,"DE"])
-        if (graficos_publicables) {
-          error <- ifelse(is.finite(ee),ee,0)
-          grafico <- data.frame(grupo=names(muestras),media=medias,ee=error,letra=letras)
-          barras <- ggplot2::ggplot(grafico,ggplot2::aes(grupo,media)) +
-            ggplot2::geom_col(fill="#24688a",width=.62) +
-            ggplot2::geom_errorbar(ggplot2::aes(ymin=media-ee,ymax=media+ee),width=.18) +
-            ggplot2::geom_text(ggplot2::aes(y=pmax(0,media+ee),label=letra),vjust=-.65) +
-            ggplot2::scale_y_continuous(expand=ggplot2::expansion(mult=c(.06,.17))) +
-            ggplot2::labs(title="Medias por tratamiento",subtitle=paste(nivel,"· ${comparison[1]}"),
-              x=NULL,y=variable,caption="Barras de error: error estándar muestral") +
-            ggplot2::theme_minimal(base_size=12) +
-            ggplot2::theme(axis.text.x=ggplot2::element_text(angle=30,hjust=1))
-          exportar_grafico(barras,"Medias ± EE y letras",nivel)
-        }
-        limites <- range(c(0,medias))
-        margen <- max(diff(limites)*.15, .Machine$double.eps)
-        posiciones <- barplot(medias, col=tonos, names.arg=names(muestras),
-          ylim=c(limites[1],limites[2]+margen), ylab=variable, main=titulo("Medias por tratamiento"),
-          sub=paste("${comparison[1]} · alfa =", ${alpha}))
-        text(posiciones, pmax(medias,0), labels=letras, pos=3, font=2)
-      }
+    if(any(c(is.finite(p_shapiro) && p_shapiro<${alpha},all(lengths(muestras)>=2L) && is.finite(p_levene) && p_levene<${alpha}))) {
+      advertencia <- paste("El diagnóstico detectó desviaciones. Revisá residuos, valores atípicos y el diseño; considerá una transformación justificada o un modelo que represente la varianza heterogénea.","Kruskal–Wallis solo sirve para un factor con observaciones independientes, sin bloques ni interacción.")
+      cat("Advertencia:",advertencia,"\\n"); emitir("aviso",nivel,advertencia)
     }
-    ` : ""}
-    plot(fitted(modelo), residuos, main=paste("Residuos ·", nivel),
-      xlab="Valores ajustados", ylab="Residuos", pch=16)
-    abline(h=0, lty=2)
+    ${comparison ? `
+    p_tratamiento <- tabla_anova["tratamiento","Pr(>F)"]
+    comparacion <- NULL
+    nota_post <- NULL
+    if(deviance(modelo)<=0 || !is.finite(p_tratamiento)) {
+      nota_post <- "La comparación requiere varianza residual positiva."
+    } else if(${block ? 'length(unique(as.vector(table(grupo$bloque, grupo$tratamiento)))) != 1L' : 'FALSE'}) {
+      nota_post <- "El post hoc sobre medias observadas en bloques requiere balance. No se presentan letras."
+    } else if(${method === "lsd" ? `p_tratamiento >= ${alpha}` : 'FALSE'}) {
+      nota_post <- "LSD protegido: el ANOVA del tratamiento no es significativo. No se presentan letras."
+    } else {
+      comparacion <- agricolae::${comparison[0]}(modelo,"tratamiento",alpha=${alpha},group=TRUE)$groups
+    }
+    if(length(nota_post)) { cat(nota_post,"\\n"); emitir("aviso",nivel,nota_post) }
+    letras <- if(!is.null(comparacion)) setNames(as.character(comparacion$groups),rownames(comparacion)) else NULL
+    presentar_medias(muestras,letras,if(length(letras)) "${comparison[1]}" else "Medias descriptivas",nivel,
+      if(length(letras)) deviance(modelo)/df.residual(modelo) else NA_real_,if(length(letras)) df.residual(modelo) else NA_real_,dibujar=TRUE)
+    ` : !factor ? 'presentar_medias(muestras,NULL,"Medias descriptivas",nivel,dibujar=TRUE)' : ""}
     plot(fitted(modelo), grupo$y, main=titulo("Observado y ajustado"), xlab="Valor ajustado", ylab=variable, pch=16)
     abline(a=0,b=1,lty=2)
     hist(residuos, main=titulo("Distribución de residuos"), xlab="Residuo", col="#9bc6de")
@@ -879,8 +1015,6 @@ function analysisScript(response, batch, preview = false) {
       plot(which(is.finite(cook)), cook[is.finite(cook)], type="h", main=paste("Influencia ·", nivel),
         xlab="Observación en el ajuste", ylab="Distancia de Cook")
     }
-    qqnorm(residuos, main=paste("Q-Q normal ·", nivel))
-    if (length(unique(residuos)) > 1L) qqline(residuos)
   }
   if (!nrow(tabla)) emitir("aviso",nivel,"No quedan observaciones completas.")
   for (condicion_actual in levels(droplevels(tabla$condicion))) {
@@ -1206,14 +1340,14 @@ function renderSummary(records) {
       section.append(note);
     }
     if (group.media.length) {
-      const table = resultTable(["Tratamiento","Media ± DE","Grupo"], group.media.map(
-        ([name,mean,letters,,,,sd]) => [name,meanSD(mean,sd),letters]
+      const original = group.media.some(row => row[10] && Number.isFinite(Number(row[10])));
+      const table = resultTable(["Tratamiento","n","Media",...(original ? ["En escala original (aprox.)"] : []),"DE","EE","IC inferior","IC superior","Letras"], group.media.map(
+        ([name,mean,letters,,,,sd,se,lo,hi,back,n]) => [name,number(n),number(mean),...(original ? [number(back)] : []),number(sd),number(se),number(lo),number(hi),letters]
       ));
       const caption = table.createCaption();
       const descriptive = group.media[0][4] === "Medias descriptivas";
-      caption.textContent = descriptive ? "Medias descriptivas por combinación" : group.media[0][4] + " · Letras de significancia";
+      caption.textContent = descriptive ? "Medias descriptivas" : group.media[0][4] + " · Letras de significancia";
       section.append(table,tableActions(table,level));
-      if (!descriptive && !group.grafico.some(([name]) => name === "Medias ± EE y letras")) section.append(meansVector(group.media,level));
     }
     for (const [name,url] of group.grafico) {
       section.append(publicationFigure(name,url,++chartIndex));
@@ -1229,7 +1363,7 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
     if (!(await engine.evalRBoolean('requireNamespace("agricolae", quietly = TRUE)'))) throw new Error("No se pudo instalar agricolae. Podés ejecutar ANOVA y volver a intentar la comparación.");
   }
   let plotNotice;
-  if (installPlots && !await engine.evalRBoolean('requireNamespace("ggplot2", quietly=TRUE) && requireNamespace("svglite", quietly=TRUE)')) {
+  if (installPlots && get("svg-plots").checked && !await engine.evalRBoolean('requireNamespace("ggplot2", quietly=TRUE) && requireNamespace("svglite", quietly=TRUE)')) {
     get("status").textContent = "Preparando ggplot2 y la exportación vectorial…";
     try { await engine.installPackages(["ggplot2","svglite"]); }
     catch { /* Los gráficos base siguen disponibles. */ }
@@ -1241,6 +1375,7 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
   const shelter = await new engine.Shelter();
   try {
     const capture = await shelter.captureR(script, {withAutoprint: true, captureGraphics: true});
+    traceTago(installPlots?"Análisis guiado":"Código R ejecutado",script);
     const lines = capture.output.map(item => typeof item.data === "string" ? item.data : "").filter(Boolean).join("\n").split(/\r?\n/);
     const records = [];
     lastOutput = lines.filter(line => {
@@ -1257,6 +1392,7 @@ async function evaluate(engine, script, installPosthoc = false, installPlots = f
     }
     if (plotNotice) records.unshift(["aviso","Gráficos",plotNotice]);
     renderSummary(records);
+    setResultDownloads(records);
     get("console").open = !records.length;
     get("output").textContent = lastOutput || "La ejecución terminó sin salida de texto.";
     get("graphics").hidden = !capture.images.length;
@@ -1297,6 +1433,8 @@ get("form").onsubmit = event => {
   task("Ejecutando el análisis…", async engine => {
     if (sheetEdits.size) throw new Error("Aplicá o descartá los cambios pendientes antes de analizar.");
     const responses = [...new Set([get("response").value,...Array.from(get("batch").querySelectorAll(":checked"), input => input.value)])].map(Number);
+    get("status").textContent = "Validando datos y contando réplicas antes de ajustar…";
+    await reviewModelInputs(engine,responses);
     const script = responses.map(response => analysisScript(response,responses.length > 1)).join("\n\n");
     get("code").value = script;
     if (get("method").value === "repeated" && !await engine.evalRBoolean('requireNamespace("nlme",quietly=TRUE)')) {
@@ -1337,22 +1475,11 @@ function downloadBlob(name, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 get("download").onclick = () => download("tagolab-resultados.txt", lastOutput);
-get("download-code").onclick = () => {
-  const script = get("code").value;
-  if (!currentTable) {
-    download("tagolab-analisis.R", script);
-    return;
-  }
-  task("Preparando el archivo para R de escritorio…", async engine => {
-    const data = await engine.evalRString('paste(capture.output(dput(datos)), collapse=intToUtf8(10))');
-    download("tagolab-analisis.R", [
-      '# Ejecutar con Rscript tagolab-analisis.R o con Source en RStudio.',
-      '# Paquetes según el análisis: agricolae, nlme, ggplot2 y svglite.',
-      'datos <- ' + data,
-      script
-    ].join("\n\n"));
-  });
-};
+get("download-code").onclick = () => task("Preparando el archivo para R de escritorio…", async engine => {
+  const text = currentTable || tagoTrace.steps.length
+    ? await buildTagoRepro(engine,currentTable,get("code").value) : get("code").value;
+  download("tagolab-analisis.R",text);
+});
 window.addEventListener("pagehide", event => {
   if (!event.persisted) previews.forEach(url => URL.revokeObjectURL(url));
 });

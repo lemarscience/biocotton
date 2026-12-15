@@ -163,6 +163,7 @@ title("Imagen adjunta")</pre>
     <label id="lab-unit-column-field" hidden><span id="lab-unit-column-label">ID de unidad experimental</span>
      <select id="lab-unit-column"><option value="">Elegí una columna</option></select>
     </label>
+    <label id="lab-fixed-effects-field" hidden>Efectos fijos <select id="lab-fixed-effects"><option value="interaction">Tratamiento × momento</option><option value="additive">Tratamiento + momento</option><option value="time">Solo momento</option><option value="treatment">Solo tratamiento</option></select></label>
     <label>Nivel α <input id="lab-alpha" type="number" value="0.05" min="0.001" max="0.2" step="0.001" required></label>
    </div>
    <div id="lab-unit-options" hidden>
@@ -180,6 +181,7 @@ title("Imagen adjunta")</pre>
      <li><strong>LSD de Fisher.</strong> Aquí se aplica con protección previa. Solo se ejecuta si el ANOVA del tratamiento es significativo. Con más de tres grupos, esa protección no garantiza el control fuerte del error familiar.</li>
     </ul>
    </details>
+   <label class="lab-optional-svg"><input type="checkbox" id="lab-svg-plots"> Exportación vectorial (SVG; puede requerir paquetes)</label>
    <button type="submit" id="lab-run" disabled>Ejecutar en R</button>
   </form>
   <details><summary>Código R</summary>
@@ -191,7 +193,8 @@ print(imagenes)</textarea></label>
   <p id="lab-status" role="status">R se inicia al usar el laboratorio por primera vez.</p>
  </section>
  <section class="lab-card lab-results" aria-labelledby="lab-results">
-  <div class="lab-result-title"><h2 id="lab-results">Resultados</h2><button id="lab-download" type="button" disabled>Descargar TXT</button></div>
+  <div class="lab-result-title"><h2 id="lab-results">Resultados</h2><div class="lab-buttons"><button id="lab-download" type="button" disabled>Descargar TXT</button><button id="lab-download-csv" type="button" aria-controls="lab-result-csv-menu" aria-expanded="false" disabled>Descargar tablas de resultados (CSV)</button></div></div>
+  <div id="lab-result-csv-menu" class="lab-buttons" hidden></div>
   <div id="lab-summary"></div>
   <details id="lab-console" open><summary>Salida de R</summary><pre id="lab-output" tabindex="0">Los resultados aparecen aquí.</pre></details>
   <section id="lab-graphics" hidden aria-labelledby="lab-graphics-title">
@@ -203,6 +206,7 @@ print(imagenes)</textarea></label>
 <script src="navegacion.js?v=7"></script>
 <script src="pie-institucional.js?v=2"></script>
 <script src="tagolab-entrada.js" defer></script>
-<script src="lemarlab.js?v=15-edicion" defer></script>
+<script src="tagolab-repro.js?v=1" defer></script>
+<script src="lemarlab.js?v=16-rigor" defer></script>
 <script src="regreso-pv.js?v=1" defer></script></body>
 </html>
