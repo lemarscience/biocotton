@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="marcas.css">
 <link rel="stylesheet" href="navegacion.css?v=2">
 <link rel="stylesheet" href="pie-institucional.css?v=1">
-<link rel="stylesheet" href="lemarlab.css?v=18-filas">
+<link rel="stylesheet" href="lemarlab.css?v=19-conteo">
 <link rel="stylesheet" href="tagolab-entrada.css?v=3">
 </head>
 <body class="lab">
@@ -112,6 +112,7 @@ title("Imagen adjunta")</pre>
     <label><input id="lab-unit-aggregate" type="checkbox"> Promediar las submuestras de cada unidad antes del análisis</label>
     <p id="lab-unit-description"></p>
    </div>
+   <p id="lab-unit-preview" role="status" aria-live="polite" hidden></p>
    <details class="lab-batch-picker"><summary>Analizar más variables <span id="lab-batch-count"></span></summary><div id="lab-batch" role="group" aria-label="Variables adicionales"></div></details>
    <p id="lab-assumption-note">El ANOVA incluye automáticamente Shapiro–Wilk sobre los residuos y Levene centrado en la mediana.</p>
    <details class="lab-help">
@@ -145,6 +146,6 @@ print(imagenes)</textarea></label>
 <script src="navegacion.js?v=7"></script>
 <script src="pie-institucional.js?v=2"></script>
 <script src="tagolab-entrada.js" defer></script>
-<script src="lemarlab.js?v=13-filas" defer></script>
+<script src="lemarlab.js?v=14-conteo" defer></script>
 <script src="regreso-pv.js?v=1" defer></script></body>
 </html>

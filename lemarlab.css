@@ -166,3 +166,5 @@
 #lab-unit-options { margin: 7px 0; padding: 8px; border: 1px solid #62849a55; border-radius: 6px; }
 #lab-unit-options label { display: flex; align-items: center; gap: 6px; }
 #lab-unit-options p { margin: 4px 0 0; font-size: .78rem; }
+
+#lab-unit-preview { margin: 10px 0; padding: 8px 10px; border: 1px solid #62849a55; border-inline-start: 3px solid #62849a; border-radius: 6px; font-size: .84rem; }
