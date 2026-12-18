@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval' blob: https://webr.r-wasm.org; connect-src https://webr.r-wasm.org; worker-src blob: https://webr.r-wasm.org; form-action 'none';base-uri 'none'"><title>Motor de R</title></head><body><script>
+    let engine;
+    const base = "https://webr.r-wasm.org/v0.5.8/", label = "lemar-r-1";
+    const enc = new TextEncoder();
+    const send = (event, id, data) => parent.postMessage({label, event, id, data}, "*");
+    async function start() {
+      // The pinned upstream module assumes location.origin is a valid URL.
+      // In a sandbox with no allow-same-origin it is "null". Use its own
+      // existing cross-origin worker path instead; do not relax the sandbox.
+      const pkg = await fetch(base + "webr.mjs", {credentials:"omit", redirect:"error",
+        integrity:"sha384-lQqs117421yCRNZ6r78tn9WChpFPyGj6I0ZyYuqYbZ9DQ8F7A7x/MAfS4RWEcXtn"});
+      if(!pkg.ok) throw Error("el motor WebR no está disponible.");
+      const original=await pkg.text();
+      const before="function Se(r){if(h)return!1;";
+      if(original.split(before).length!==2)throw Error("la versión de WebR no coincide.");
+      const js=original.replace(before,before+'if(location.origin==="null")return!0;');
+      const loader=URL.createObjectURL(new Blob([js],{type:"text/javascript"}));
+      let mod;
+      try{mod=await import(loader);}finally{URL.revokeObjectURL(loader);}
+      const r = new mod.WebR({baseUrl: base, channelType: mod.ChannelType.PostMessage,
+        interactive: false, downloadTimeout: 24000});
+      await r.init();
+      await r.evalRVoid('dir.create("/tmp/lemar", showWarnings=FALSE)');
+      return r;
+    }
+    addEventListener("message", async event => {
+      if (event.source !== parent || event.data?.label !== label || event.data.action !== "run") return;
+      const {id, source, csv, code, outputs} = event.data;
+      try {
+        if (!engine) engine = start();
+        const r = await engine;
+        await r.evalRVoid('unlink("/tmp/lemar/out", recursive=TRUE)');
+        await r.FS.writeFile("/tmp/lemar/script.R", enc.encode(source));
+        await r.FS.writeFile("/tmp/lemar/input.csv", enc.encode(csv));
+        await r.evalRVoid('local({source("/tmp/lemar/script.R", local=TRUE, encoding="UTF-8");' + String.fromCharCode(10) + code + String.fromCharCode(10) + '})');
+        const files = [];
+        for (const x of outputs) {
+          if (!/^[a-zA-Z0-9_.-]+$/.test(x.file) || x.file.startsWith(".")) throw Error("Nombre de salida no válido.");
+          try {
+            const bytes = await r.FS.readFile("/tmp/lemar/out/" + x.file);
+            if (bytes.byteLength > 12 * 1024 * 1024) throw Error("El resultado supera el tamaño permitido.");
+            files.push({file:x.file, bytes});
+          } catch(e) { if (!x.optional) throw e; }
+        }
+        send("result", id, files);
+      } catch(e) { send("error", id, String(e?.message || e).slice(0,1200)); }
+    });
+    send("ready", 0);
+
+</script></body></html>

@@ -235,5 +235,18 @@ const consultasAlgodon = (() => {
     parts.push(...plan.treatments,...plan.pots);
     return parts.join(" · ");
   }
-  return {metrics,colors,parse,summarize,infer,canonical,spreadSummary};
+  function datosParaR(key) {
+    const metric = byKey.get(key);
+    if (metric?.source !== "crecimiento") return [];
+    return plantRows.map(row => {
+      const b = biomass.get(row.id);
+      // Para el diseño, preferir los rótulos de la planilla a los del visor.
+      const block = b?.BLOQUE ?? row.block;
+      const pot = b?.POSICION ?? row.id.slice(1);
+      const soil = b?.SUELO ?? row.soil;
+      const treatment = b?.TRATAMIENTO ?? row.treatment;
+      return [block, pot, soil, treatment, Number.isFinite(row[key]) ? row[key] : ""];
+    });
+  }
+  return {metrics,colors,parse,summarize,infer,canonical,spreadSummary,datosParaR};
 })();

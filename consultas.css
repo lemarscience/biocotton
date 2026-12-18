@@ -206,3 +206,15 @@ body:has(.consulta-layout) #consultaDialogo {
 #consultaModelo input:focus-visible + span { outline: 2px solid #30785c; outline-offset: 2px; }
 #consultaModelo input:disabled + span { opacity: .58; cursor: default; }
 @media(pointer:coarse) { #consultaModelo span { min-height: 32px; } }
+
+/* Resultados del motor de R, separados de la consulta descriptiva existente. */
+.bio-r-panel {
+  padding: .9rem; margin-block: .2rem 1rem; border: 1px solid currentColor;
+  border-radius: .8rem; min-width: 0; overflow-wrap: anywhere;
+}
+.bio-r-panel p { margin-block: .45rem; }
+.bio-r-panel select { max-width: 100%; margin: .25rem .45rem .55rem 0; }
+.bio-r-panel details { border-top: 1px solid currentColor; padding-block: .55rem; }
+.bio-r-panel summary { cursor: pointer; }
+.bio-r-panel pre { font: inherit; }
+#consultaAbrirR { margin-block: 0 .75rem; }

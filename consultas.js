@@ -285,6 +285,34 @@
       duncan:{...options,singlePage:true,headers:["Suelo","Tratamiento","n","Media ± DE","Duncan"],rows:duncan.map(row=>[row.suelo,row.tratamiento,row.n,format(row.media)+" ± "+format(row.desvio),row.duncan||"—"])}
     };
   }
+  const bioVar=$("bioRVariable");
+  for(const metric of metrics.filter(item=>item.source==="crecimiento")) {
+    bioVar.add(new Option(metric.label+(metric.unit?" ("+metric.unit+")":""),metric.key));
+  }
+  bioVar.value="pesoTotal";
+  const bioR=window.LemarR?.mount($("bioRResultados"),{
+    scriptUrl:new URL("./BioCotton.R?v=1",location.href).href,
+    title:"Análisis automático en R",
+    getInput:()=>{
+      const rows=consultasAlgodon.datosParaR(bioVar.value);
+      return rows.length ? {csv:window.LemarR.csv(["Bloque","Posicion","Suelo","Tratamiento","Respuesta"],rows)} : null;
+    },
+    runCode:'analizar_biocotton("/tmp/lemar/input.csv", "/tmp/lemar/out", "Respuesta", web=TRUE)',
+    outputs:[
+      {file:"anova_biocotton.csv",label:"ANOVA factorial por bloque",type:"csv"},
+      {file:"medias_biocotton.svg",label:"Gráfico de medias por suelo y tratamiento (± un error estándar)",type:"svg"},
+      {file:"medias_suelo_tratamiento.csv",label:"Medias por suelo y tratamiento",type:"csv"},
+      {file:"informe_biocotton.txt",label:"Diseño y avisos",type:"txt"},
+      {file:"residuos_biocotton.pdf",label:"Diagnóstico de residuos",type:"pdf",optional:true}
+    ]
+  });
+  if(!bioR) $("bioRResultados").textContent="El motor de R no se pudo cargar. Recargá la página para volver a intentar.";
+  bioVar.addEventListener("change",()=>bioR?.update());
+  $("consultaAbrirR").addEventListener("click",()=>{
+    $("consultaEnsayo").value="crecimiento";
+    mostrar("Peso seco total por tratamiento");
+    activateTab("consultaTabAnalisis",true);
+  });
   const tabs=[...$("consultaSolapas").querySelectorAll('[role="tab"]')];
   function activateTab(id, focus=false) {
     for(const button of tabs) {
@@ -295,7 +323,14 @@
       if(active&&focus)button.focus();
     }
     if(id==="consultaTabDatos"&&dataTable)paginate(dataTable);
-    if(id==="consultaTabAnalisis")showAnalysis();
+    if(id==="consultaTabAnalisis") {
+      showAnalysis();
+      $("bioRPantalla").hidden=planShown?.source!=="crecimiento";
+      $("bioRNoGermina").hidden=planShown?.source!=="germinacion";
+      const metric=planShown?.y;
+      if(metric?.source==="crecimiento" && bioVar.value!==metric.key) bioVar.value=metric.key;
+    }
+    bioR?.update();
   }
   tabs.forEach(button=>{button.onclick=()=>activateTab(button.id);});
   $("consultaSolapas").onkeydown=event=>{

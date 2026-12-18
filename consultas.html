@@ -10,7 +10,7 @@
  <link rel="stylesheet" href="modern-theme.css?v=10">
  <link rel="stylesheet" href="pie-institucional.css?v=1">
  <link rel="stylesheet" href="iconos-descarga.css?v=1">
- <link rel="stylesheet" href="consultas.css?v=9">
+ <link rel="stylesheet" href="consultas.css?v=10">
 <link rel="stylesheet" href="navegacion.css?v=2"><link rel="stylesheet" href="interaccion-tesis.css?v=1"><link rel="stylesheet" href="biocotton-tema.css?v=1">
 <script src="biocotton-tema.js?v=1"></script>
 </head>
@@ -38,6 +38,7 @@
   <div class="consulta-content">
    <section class="consulta-card">
     <h1>Consultar datos</h1>
+    <button type="button" id="consultaAbrirR">Abrir análisis en R</button>
     <form id="consultaForm">
      <label for="consultaTexto">Tu consulta</label>
      <textarea id="consultaTexto" rows="1" maxlength="300" required placeholder="Escribí una pregunta sobre los ensayos"></textarea>
@@ -93,6 +94,14 @@
      </figure>
     </section>
     <section id="consultaVistaAnalisis" class="consulta-view consulta-table-view" role="tabpanel" aria-labelledby="consultaTabAnalisis" hidden>
+     <section class="bio-r-panel" aria-label="Análisis en R del ensayo de crecimiento" id="bioRPantalla">
+      <p>Ensayo completo de crecimiento, sin los filtros de la consulta. Cada fila es una unidad experimental: las macetas de una fila se promedian.</p>
+      <label for="bioRVariable">Variable para R</label>
+      <select id="bioRVariable"></select>
+      <div id="bioRResultados"></div>
+     </section>
+     <p id="bioRNoGermina" hidden>El análisis automático en R integrado corresponde al ensayo de crecimiento vegetativo.</p>
+     <h3>Tablas de la consulta</h3>
      <div class="consulta-analysis-menu">
       <div id="consultaModelo" role="radiogroup" aria-label="Tabla de análisis estadístico">
        <label><input type="radio" name="modeloAnalisis" value="anova" aria-controls="consultaAnalisis" checked><span>ANOVA</span></label>
@@ -134,8 +143,9 @@
  <script src="datos_foliares.js"></script>
  <script src="datos_biomasa.js"></script>
  <script src="datos_germinacion.js?v=4"></script>
- <script src="consultas-datos.js?v=6"></script>
- <script src="consultas.js?v=11"></script>
+ <script src="consultas-datos.js?v=7"></script>
+ <script src="analisis-r.js?v=1"></script>
+ <script src="consultas.js?v=12"></script>
  <script src="consultas-preguntas.js?v=4"></script>
  <script src="pie-institucional.js?v=2"></script>
 <script src="navegacion.js?v=4"></script><script src="sonidos-tesis.js?v=4"></script><script src="regreso-pv.js?v=1" defer></script></body>
