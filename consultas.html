@@ -55,7 +55,7 @@
      <button type="button" data-ensayo="crecimiento" data-pedido="Graficá el área foliar contra la altura final y coloreá por tratamiento">Área foliar y altura</button>
      <button type="button" data-ensayo="germinacion" data-pedido="Mostrame la emergencia a los 5 y 12 días, separada por condición de la semilla">Emergencia a los días 5 y 12</button>
      <button type="button" data-ensayo="crecimiento" data-pedido="Mostrame la distribución del peso seco total por tratamiento en los dos suelos">Distribución</button>
-     <button type="button" data-ensayo="crecimiento" data-pedido="Duncan de volumen de raíces">Duncan</button>
+     <button type="button" data-ensayo="crecimiento" data-pedido="ANOVA de volumen de raíces">ANOVA de raíces</button>
     </div>
     <select id="consultaEjemploCompacto" aria-label="Consultas de ejemplo"><option value="">Ejemplos de consulta</option></select>
     <p id="consultaEstado" role="status"></p>
@@ -95,21 +95,13 @@
     </section>
     <section id="consultaVistaAnalisis" class="consulta-view consulta-table-view" role="tabpanel" aria-labelledby="consultaTabAnalisis" hidden>
      <section class="bio-r-panel" aria-label="Análisis en R del ensayo de crecimiento" id="bioRPantalla">
-      <p>Ensayo completo de crecimiento, sin los filtros de la consulta. Cada fila es una unidad experimental: las macetas de una fila se promedian.</p>
+      <p>Ensayo completo de crecimiento, sin los filtros de la consulta. El bioestimulante se asignó por fila: se promedian sus macetas. Análisis preliminar, pendiente de validar con la planilla definitiva y confirmar cómo se asignaron los suelos.</p>
       <label for="bioRVariable">Variable para R</label>
       <select id="bioRVariable"></select>
       <div id="bioRResultados"></div>
      </section>
      <p id="bioRNoGermina" hidden>El análisis automático en R integrado corresponde al ensayo de crecimiento vegetativo.</p>
-     <h3>Tablas de la consulta</h3>
-     <div class="consulta-analysis-menu">
-      <div id="consultaModelo" role="radiogroup" aria-label="Tabla de análisis estadístico">
-       <label><input type="radio" name="modeloAnalisis" value="anova" aria-controls="consultaAnalisis" checked><span>ANOVA</span></label>
-       <label><input type="radio" name="modeloAnalisis" value="duncan" aria-controls="consultaAnalisis"><span>Duncan</span></label>
-      </div>
-      <p id="consultaAlcance"></p>
-     </div>
-     <div class="consulta-table" id="consultaAnalisis"></div><div class="consulta-pagination" id="consultaPagAnalisis"></div>
+     <p id="bioRNotaComparaciones" hidden>No hay una comparación de Duncan validada para este diseño. El ANOVA por fila se muestra arriba cuando corresponde.</p>
     </section>
    </section>
   </div>
@@ -143,10 +135,10 @@
  <script src="datos_foliares.js"></script>
  <script src="datos_biomasa.js"></script>
  <script src="datos_germinacion.js?v=4"></script>
- <script src="consultas-datos.js?v=7"></script>
+ <script src="consultas-datos.js?v=8"></script>
  <script src="analisis-r.js?v=1"></script>
- <script src="consultas.js?v=12"></script>
- <script src="consultas-preguntas.js?v=4"></script>
+ <script src="consultas.js?v=13"></script>
+ <script src="consultas-preguntas.js?v=5"></script>
  <script src="pie-institucional.js?v=2"></script>
 <script src="navegacion.js?v=4"></script><script src="sonidos-tesis.js?v=4"></script><script src="regreso-pv.js?v=1" defer></script></body>
 </html>

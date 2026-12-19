@@ -50,7 +50,7 @@ for (const soil of ["Pobre", "Rico"]) {
  for (const [label, color] of Object.entries(colores)) {
   const values = [rootVolume, totalDryWeight].map(variable => {
    const row = biomassMean(soil, label, variable);
-   return row ? `${formato.format(row.media)} ± ${formato.format(row.desvio)} · ${row.duncan || "—"}` : "—";
+   return row ? `${formato.format(row.media)} ± ${formato.format(row.desvio)}` : "—";
   });
   addSlideResult(growthTable, soil + " · " + label, values, color);
  }

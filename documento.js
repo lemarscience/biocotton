@@ -82,11 +82,11 @@
     if (id === "resultados") resultsPanel = panel;
   });
 
-  const discussionText = "La discusión del ensayo de germinación se completará cuando se validen sus resultados. En crecimiento vegetativo, la respuesta varió según la variable y la condición del suelo. En suelo rico se observaron mayores medias de peso seco de hojas, tallo y biomasa total; el volumen de raíces también mostró un efecto de suelo en el ANOVA. La interacción detectada para hojas y pimpollos/flor indica que el efecto de los tratamientos depende de la condición edáfica, por lo que las comparaciones se presentan por separado para cada suelo. El diagnóstico de residuos aconseja cautela en la interpretación de volumen radical y pimpollos/flor. Estos resultados corresponden al ensayo en macetas y no permiten inferir rendimiento de fibra a campo.";
+  const discussionText = "En crecimiento, los resúmenes por maceta describen las mediciones observadas. El análisis preliminar por fila está disponible en Consultas. La discusión se actualizará con los datos definitivos.";
   const discussionPanel = addPanel("discusion", "Discusión", "6. Discusión");
   const discussionP = document.createElement("p"); discussionP.textContent = discussionText; discussionPanel.append(discussionP);
   const conclusionPanel = addPanel("conclusion", "Conclusión", "7. Conclusión");
-  const conclusionP = document.createElement("p"); conclusionP.textContent = "En las condiciones evaluadas, Trichoderma se destacó por el volumen de raíces en suelo rico, mientras que aminoácidos y el tratamiento hormonal alcanzaron las mayores medias de peso seco total. La interacción suelo × tratamiento para peso seco de hojas y pimpollos/flor respalda informar los resultados por suelo. Estas conclusiones son preliminares para el crecimiento vegetativo en macetas; los resultados de germinación se incorporarán tras su validación."; conclusionPanel.append(conclusionP);
+  const conclusionP = document.createElement("p"); conclusionP.textContent = "Los resultados de crecimiento y germinación son preliminares. Las medias observadas no establecen diferencias significativas entre los tratamientos."; conclusionPanel.append(conclusionP);
   const placePanel = panelMap.get("lugar");
   const referencesPanel = panelMap.get("referencias");
   const glossaryPanel = addPanel("abreviaturas", "Abreviaturas", "8. Abreviaturas y términos");
@@ -219,10 +219,14 @@
     const variableNames = { "Volumen raices(mL)": "Volumen de raíces (mL)", "Raiz peso seco(g)": "Peso seco de raíces (g)", "Hojas peso seco(g)": "Peso seco de hojas (g)", "Tallo peso seco(g)": "Peso seco de tallo (g)", "Pimpollos/flor,Peso seco (g)": "Peso seco de pimpollos/flor (g)", "TOTAL PS(g)": "Peso seco total (g)" };
     const treatmentNames = { BIO1: "Hormonal", BIO2: "Trichoderma", BIO3: "Aminoácidos", TESTIGO: "Testigo" };
     const fmt = (x, digits = 2) => x == null || !Number.isFinite(Number(x)) ? "—" : Number(x).toLocaleString("es-AR", { maximumFractionDigits: digits, minimumFractionDigits: digits });
-    const anovaRows = (bio.anova || []).filter(r => r.fuente !== "Residuals").map(r => [variableNames[r.variable] || r.variable, ({ SUELO: "Suelo", TRATAMIENTO: "Tratamiento", BLOQUE: "Bloque", "SUELO:TRATAMIENTO": "Suelo × tratamiento" })[r.fuente] || r.fuente, r.gl, fmt(r.f, 2), r.p == null ? "—" : r.p < .0001 ? "<0,0001" : fmt(r.p, 4)]);
-    tableSection(resultsPanel, "doc-tabla-anova", "Tabla 1 · ANOVA factorial", "Modelo con bloque, suelo, tratamiento e interacción suelo × tratamiento. gl: grados de libertad.", ["Variable", "Fuente", "gl", "F", "p"], anovaRows);
-    const meanRows = (bio.medias || []).map(r => [variableNames[r.variable] || r.variable, r.suelo === "POBRE" ? "Pobre" : "Rico", treatmentNames[r.tratamiento] || r.tratamiento, r.n, `${fmt(r.media)} ± ${fmt(r.desvio)}`, r.duncan || "—", fmt(100 * r.desvio / r.media, 1)]);
-    tableSection(resultsPanel, "doc-tabla-medias", "Tabla 2 · Medias y comparación de Duncan", "Media ± DE, 30 macetas por combinación. Las letras iguales dentro de cada variable y suelo indican grupos sin diferencias detectadas por Duncan (α = 0,05).", ["Variable", "Suelo", "Tratamiento", "n", "Media ± DE", "Duncan", "CV (%)"], meanRows);
+    const analysisNote = document.createElement("p");
+    const analysisLink = document.createElement("a");
+    analysisLink.href = "consultas.html?ensayo=crecimiento&q=ANOVA%20de%20peso%20seco%20total";
+    analysisLink.textContent = "Ver el análisis preliminar por fila en R";
+    analysisNote.append(analysisLink);
+    resultsPanel.append(analysisNote);
+    const meanRows = (bio.medias || []).map(r => [variableNames[r.variable] || r.variable, r.suelo === "POBRE" ? "Pobre" : "Rico", treatmentNames[r.tratamiento] || r.tratamiento, r.n, `${fmt(r.media)} ± ${fmt(r.desvio)}`, fmt(100 * r.desvio / r.media, 1)]);
+    tableSection(resultsPanel, "doc-tabla-medias", "Medias descriptivas por tratamiento", "Media ± DE, 30 macetas por combinación; las macetas no son réplicas independientes del tratamiento.", ["Variable", "Suelo", "Tratamiento", "n", "Media ± DE", "CV (%)"], meanRows);
     const areaRows = [["Pobre","Hormonal","30","688,2","203,1"],["Pobre","Aminoácidos","30","639,9","153,4"],["Pobre","Trichoderma","30","721,2","176,9"],["Pobre","Testigo","30","660,7","208,5"],["Rico","Hormonal","30","967,8","197,2"],["Rico","Aminoácidos","30","1042,1","196,4"],["Rico","Trichoderma","30","896,5","182,8"],["Rico","Testigo","30","884,2","211,2"]];
     tableSection(resultsPanel, "doc-tabla-area-foliar", "Tabla 3 · Área foliar", "Resumen descriptivo por tipo de suelo y tratamiento; cm². No se presenta prueba inferencial para esta variable.", ["Suelo", "Tratamiento", "n", "Media (cm²)", "DE (cm²)"], areaRows);
   }

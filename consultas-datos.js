@@ -21,10 +21,6 @@ const consultasAlgodon = (() => {
   ].map(([key,label,unit,pattern], index) => ({key,label,unit,pattern, source: index < 12 ? "crecimiento" : "germinacion"}));
   const byKey = new Map(metrics.map(metric => [metric.key, metric]));
   const codes = {bio1:"Hormonal",bio2:"Trichoderma",bio3:"Aminoácidos",testigo:"Testigo"};
-  const analysisVariables = {
-    volumen:"Volumen raices(mL)", pesoRaiz:"Raiz peso seco(g)", pesoHojas:"Hojas peso seco(g)",
-    pesoTallo:"Tallo peso seco(g)", pesoReproductivo:"Pimpollos/flor,Peso seco (g)", pesoTotal:"TOTAL PS(g)"
-  };
   const colors = {Hormonal:"#b93840",Aminoácidos:"#2368aa",Trichoderma:"#24764e",Testigo:"#606c76"};
   const biomass = new Map(DATOS_BIOMASA.observaciones.map(row => [row.BLOQUE + row.POSICION, row]));
   const plantRows = PLANTAS.map(plant => {
@@ -168,17 +164,6 @@ const consultasAlgodon = (() => {
       return {...data,n,mean,sd,values,minimum:sorted[0],q1:quantile(.25),median:quantile(.5),q3:quantile(.75),maximum:sorted[n-1]};
     }).sort((a,b)=>a.group.localeCompare(b.group,"es") || a.treatment.localeCompare(b.treatment,"es") || (a.day??0)-(b.day??0));
   }
-  function infer(plan) {
-    const variable = analysisVariables[plan.y.key];
-    if (!variable || plan.x) return {notice:"Para esta selección no hay ANOVA ni Duncan registrados en el informe de biomasa y raíces."};
-    if (plan.blocks.length || plan.pots.length) return {notice:"El ANOVA y Duncan disponibles corresponden a los tres bloques completos. Quitá los filtros de bloque o maceta para consultarlos."};
-    return {
-      notice:"ANOVA con ambos suelos y los tres bloques. Las letras de Duncan se leen dentro de cada suelo. Las medias de Duncan conservan la comparación original de los cuatro tratamientos.",
-      anova:DATOS_BIOMASA.anova.filter(row=>row.variable===variable),
-      duncan:DATOS_BIOMASA.medias.filter(row=>row.variable===variable&&(!plan.soils.length||plan.soils.some(soil=>soil.toUpperCase()===row.suelo)))
-        .map(row=>({...row,tratamiento:codes[row.tratamiento.toLowerCase()]||row.tratamiento}))
-    };
-  }
   function spreadSummary(plan) {
     const {axis,cv,smallest}=plan.spread;
     const chosen=axis==="variable" ? metrics.filter(metric=>metric.source===plan.source) : [plan.y];
@@ -226,7 +211,7 @@ const consultasAlgodon = (() => {
     if(plan.kind==="box")parts.push("Diagrama de caja");
     if(plan.kind==="bar"&&!plan.ranking)parts.push("Barras");
     if(plan.kind==="line")parts.push("Líneas");
-    if(plan.analysis)parts.push(plan.inferenceTable==="duncan"?"Duncan":"ANOVA y Duncan");
+    if(plan.analysis)parts.push(plan.inferenceTable==="duncan"?"Duncan":"ANOVA");
     if(plan.errors)parts.push("Desvío estándar");
     if(plan.soils.length)parts.push(...plan.soils.map(soil=>"Suelo "+soil.toLowerCase()));
     if(plan.seeds.length)parts.push(...plan.seeds);
@@ -248,5 +233,5 @@ const consultasAlgodon = (() => {
       return [block, pot, soil, treatment, Number.isFinite(row[key]) ? row[key] : ""];
     });
   }
-  return {metrics,colors,parse,summarize,infer,canonical,spreadSummary,datosParaR};
+  return {metrics,colors,parse,summarize,canonical,spreadSummary,datosParaR};
 })();

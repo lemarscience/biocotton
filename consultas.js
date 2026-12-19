@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const $ = id => document.getElementById(id);
-  const {metrics,colors,parse,summarize,infer,canonical,spreadSummary} = consultasAlgodon;
+  const {metrics,colors,parse,summarize,canonical,spreadSummary} = consultasAlgodon;
   const ns = "http://www.w3.org/2000/svg";
   const format = (value, digits = 2) => Number.isFinite(value) ? value.toLocaleString("es-AR",{maximumFractionDigits:digits}) : "—";
   const label = metric => metric.label + " (" + metric.unit + ")";
@@ -11,7 +11,6 @@
   let planShown;
   let lastSuccessfulPlan;
   let dataTable;
-  let analysisTables;
 
   function plantLinks(parent,row) {
     if (!row || !/^[123][A-H]\d{1,2}$/.test(row.id)) return;
@@ -259,32 +258,6 @@
     const plantRows=plan.source==="crecimiento"?(comparedPlants || (plan.x?plan.rows:null)):null;
     return {...options,headers,rows,plantRows,singlePage:Boolean(comparedPlants&&rows.length<=5)};
   }
-  const modelos = [...$("consultaModelo").querySelectorAll("input")];
-  const modeloActual = () => modelos.find(input => input.checked).value;
-  function showAnalysis() {
-    if (!analysisTables) return;
-    const option=modeloActual();
-    $("consultaAlcance").textContent=analysisTables.notice;
-    for (const input of modelos) input.disabled = !analysisTables[input.value];
-    if (!analysisTables[option]) {
-      $("consultaAnalisis").replaceChildren();
-      $("consultaPagAnalisis").replaceChildren();
-      return;
-    }
-    paginate(analysisTables[option]);
-  }
-  function makeAnalysisTables(plan) {
-    const {notice,anova,duncan}=infer(plan);
-    if (!anova) return {notice};
-    const sources={SUELO:"Suelo",TRATAMIENTO:"Tratamiento",BLOQUE:"Bloque","SUELO:TRATAMIENTO":"Suelo × tratamiento",Residuals:"Residuos"};
-    const options={target:"consultaAnalisis",pager:"consultaPagAnalisis",page:0};
-    return {
-      notice,
-      anova:{...options,significance:3,headers:["Fuente","gl","F","p"],rows:anova.map(row=>[sources[row.fuente]||row.fuente,format(row.gl),format(row.f),
-        Number.isFinite(row.p)&&row.p<.0001?"< 0,0001":format(row.p,4)])},
-      duncan:{...options,singlePage:true,headers:["Suelo","Tratamiento","n","Media ± DE","Duncan"],rows:duncan.map(row=>[row.suelo,row.tratamiento,row.n,format(row.media)+" ± "+format(row.desvio),row.duncan||"—"])}
-    };
-  }
   const bioVar=$("bioRVariable");
   for(const metric of metrics.filter(item=>item.source==="crecimiento")) {
     bioVar.add(new Option(metric.label+(metric.unit?" ("+metric.unit+")":""),metric.key));
@@ -324,12 +297,13 @@
     }
     if(id==="consultaTabDatos"&&dataTable)paginate(dataTable);
     if(id==="consultaTabAnalisis") {
-      showAnalysis();
+      $("bioRNotaComparaciones").hidden=planShown?.inferenceTable!=="duncan";
       $("bioRPantalla").hidden=planShown?.source!=="crecimiento";
       $("bioRNoGermina").hidden=planShown?.source!=="germinacion";
       const metric=planShown?.y;
       if(metric?.source==="crecimiento" && bioVar.value!==metric.key) bioVar.value=metric.key;
     }
+    $("consultaCSV").hidden=id==="consultaTabAnalisis";
     bioR?.update();
   }
   tabs.forEach(button=>{button.onclick=()=>activateTab(button.id);});
@@ -340,15 +314,15 @@
     event.preventDefault();
     activateTab(tabs[next].id,true);
   };
-  $("consultaModelo").onchange=showAnalysis;
+
   const tableSize=new ResizeObserver(entries=>{
     for(const {target} of entries) {
       if(target.id==="consultaTabla"&&dataTable)paginate(dataTable);
-      if(target.id==="consultaAnalisis"&&analysisTables)showAnalysis();
+
     }
   });
   tableSize.observe($("consultaTabla"));
-  tableSize.observe($("consultaAnalisis"));
+
 
   let frontalPlants=[], frontalPage=0;
   const frontalPageSize=12;
@@ -383,7 +357,7 @@
       const groups=spread?[]:summarize(plan);
       if(spread)drawSpread(plan,spread);else draw(plan,groups);
       dataTable=makeDataTable(plan,groups,spread);
-      analysisTables=makeAnalysisTables(plan);
+
       $("consultaTitulo").textContent=titleFor(plan);
       const filterText=[sourceName(plan.source)];
       if(plan.source==="crecimiento") filterText.push(plan.soils.length?"Suelo "+plan.soils.join(" y ").toLowerCase():"Suelo pobre y rico");
@@ -447,7 +421,7 @@
       $("consultaResultado").hidden=false;
       lastSuccessfulPlan=planShown=plan;
       showRankingScene(plan);
-      for (const input of modelos) input.checked = input.value === plan.inferenceTable;
+
       activateTab(plan.analysis?"consultaTabAnalisis":plan.ranking||plan.namedPlants?"consultaTabDatos":"consultaTabGrafica");
       delete status.dataset.error;
       status.textContent=plan.follow?"Filtros de la consulta anterior actualizados.":"";
@@ -481,7 +455,8 @@
   $("consultaAyuda").onclick=()=>$("consultaDialogo").showModal();
   $("consultaCSV").onclick=()=>{
     if(!planShown||!dataTable)return;
-    const activeModel=!$("consultaVistaAnalisis").hidden&&analysisTables?.[modeloActual()]||dataTable;
+
+    const activeModel=dataTable;
     const escape=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
     const csv=[activeModel.headers,...activeModel.rows].map(row=>row.map(escape).join(";")).join("\r\n");
     const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));

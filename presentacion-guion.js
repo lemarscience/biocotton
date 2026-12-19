@@ -138,8 +138,7 @@
     ["estad-desvio", "Desvío estándar entre repeticiones", "El desvío estándar describe la dispersión de las mediciones alrededor de su media.", "Las tablas muestran media ± DE.", "Las barras de error señalan desvío estándar cuando así se indica."],
     ["estad-anova", "ANOVA del crecimiento vegetativo", "El modelo incluye bloque, suelo, tratamiento y la interacción suelo × tratamiento.", "El análisis se presenta por variable.", "Se informa la probabilidad asociada a cada efecto."],
     ["estad-bloques", "El bloque en el modelo", "El bloque recoge diferencias ligadas a la posición experimental.", "Cada tratamiento aparece bajo las dos condiciones de suelo.", "Las observaciones conservan su bloque de origen."],
-    ["estad-interaccion", "Interacción suelo × tratamiento", "Una interacción indica que la diferencia entre tratamientos depende del suelo.", "En ese caso se examinan las comparaciones dentro de cada suelo.", "El peso seco de hojas y el de pimpollos y flores mostraron interacción en el análisis."],
-    ["estad-duncan", "Cómo leer las letras de Duncan", "Las letras resumen comparaciones de medias dentro de un suelo y una variable.", "Los grupos con una letra en común no se separan según la prueba informada.", "La letra no se compara entre dos variables ni entre suelos."],
+    ["estad-interaccion", "Interacción suelo × tratamiento", "Una interacción indica que la diferencia entre tratamientos depende del suelo.", "En ese caso se examinan las comparaciones dentro de cada suelo.", "Las diferencias observadas no sustituyen una prueba estadística."],
     ["estad-diagnostico", "Diagnóstico de los modelos", "Las gráficas de diagnóstico permiten examinar los residuos del modelo.", "El patrón de residuos orienta la interpretación del ANOVA y sus supuestos.", "Los diagnósticos forman parte del informe de resultados."]
   ]);
 
@@ -184,22 +183,12 @@
     ["resultado-pimpollos-fig", "Peso seco de pimpollos y flores", "figura_peso_seco_pimpollos_flores.png", "Peso seco de las estructuras reproductivas", "El registro integra el peso de las estructuras reproductivas, en gramos."],
     ["resultado-total-fig", "Comparación del peso seco total", "figura_peso_seco_total.png", "Peso seco total en los dos suelos", "En suelo rico, las medias de aminoácidos y hormonal fueron 8,02 g y 7,81 g."],
     ["resultado-particion-fig", "Distribución de biomasa por órgano", "figura_composicion_biomasa.png", "Composición del peso seco por tratamiento y suelo", "Los componentes se observan juntos para reconocer qué órgano aporta más a la biomasa registrada."],
-    ["resultado-correlacion-fig", "Correlaciones de Spearman", "figura_correlaciones_spearman.png", "Matriz de correlaciones del ensayo", "La correlación resume asociaciones entre variables medidas en las macetas."],
-    ["resultado-diagnostico-fig", "Residuos de los modelos", "figura_diagnostico_modelos.png", "Diagnóstico de los modelos del informe", "Las gráficas acompañan la interpretación de los resultados del ANOVA."]
+    ["resultado-correlacion-fig", "Correlaciones de Spearman", "figura_correlaciones_spearman.png", "Matriz de correlaciones del ensayo", "La correlación resume asociaciones entre variables medidas en las macetas."]
   ]);
-  const effects = {SUELO:"Suelo", TRATAMIENTO:"Tratamiento", BLOQUE:"Bloque", "SUELO:TRATAMIENTO":"Suelo × tratamiento", Residuals:"Residuos"};
-  for (const [id, variable, label] of [
-    ["volumen", "Volumen raices(mL)", "Volumen de raíces"], ["raiz", "Raiz peso seco(g)", "Peso seco de raíces"],
-    ["hojas", "Hojas peso seco(g)", "Peso seco de hojas"], ["tallo", "Tallo peso seco(g)", "Peso seco de tallo"],
-    ["pimpollos", "Pimpollos/flor,Peso seco (g)", "Peso seco de pimpollos y flores"], ["total", "TOTAL PS(g)", "Peso seco total"]
-  ]) {
-    const content = slide("resultado-anova-" + id, "ANOVA · " + label.toLowerCase());
-    const rows = bio.anova.filter(row => row.variable === variable).map(row => [
-      effects[row.fuente] || row.fuente, String(row.gl ?? "—"), format(row.f),
-      Number.isFinite(row.p) ? (row.p < .0001 ? "< 0,0001" : row.p.toLocaleString("es-AR", {maximumFractionDigits: 4})) : "—"
-    ]);
-    content.append(table(["Fuente", "gl", "F", "p"], rows), element("p", "Modelo con bloque, suelo, tratamiento e interacción suelo × tratamiento.", "nota"));
-  }
+  const results = slide("resultado-analisis-r", "Análisis preliminar por fila");
+  const analysisLink = element("a", "Abrir el análisis en R");
+  analysisLink.href = "consultas.html?ensayo=crecimiento&q=ANOVA%20de%20peso%20seco%20total";
+  results.append(analysisLink);
   keep("crecimiento-fichas");
 
   chapter = "Discusión y conclusiones";
@@ -207,11 +196,9 @@
   topics([
     ["discusion-emergencia", "Dos indicadores al día 12", "Las plántulas normales y dudosas cuentan como emergencia visible en el criterio del ensayo.", "La proporción de aspecto normal se informa aparte.", "La comparación fotográfica ayuda a revisar la clasificación de cada bandeja."],
     ["discusion-bandejas", "Variación entre bandejas", "Las medias de germinación se interpretan junto con la dispersión entre las tres repeticiones.", "Las tablas mantienen separadas las condiciones de la semilla.", "Los recuentos individuales se pueden rastrear hasta sus fotografías."],
-    ["discusion-suelo-pobre", "Comparaciones en suelo pobre", "Para volumen radical y peso seco total, los cuatro tratamientos comparten la letra de Duncan.", "Estas comparaciones corresponden a las variables y al suelo indicados."],
     ["discusion-suelo-rico", "Comparaciones en suelo rico", "Trichoderma obtuvo la mayor media de volumen radical, 7,2 mL.", "Los tratamientos aminoácidos y hormonal obtuvieron las mayores medias de peso seco total."],
-    ["discusion-interaccion", "Resultados que dependen del suelo", "El peso seco de hojas y de pimpollos y flores mostró interacción suelo × tratamiento.", "Las medias de esas variables se interpretan dentro de cada tipo de suelo."],
     ["alcance-ensayo", "Alcance de los resultados", "Los resultados describen germinación en bandejas y crecimiento vegetativo en macetas.", "Las comparaciones preservan los tratamientos, los suelos y los criterios de medición del ensayo."],
-    ["conclusion-ensayo", "Conclusión del trabajo", "La respuesta a los tratamientos cambia según la variable y la condición de cultivo.", "En germinación, la emergencia visible y el aspecto normal aportan lecturas complementarias.", "En macetas, el volumen de raíces y el peso seco total destacaron tratamientos distintos en suelo rico."]
+    ["conclusion-ensayo", "Conclusión del trabajo", "Las medias observadas varían según la variable y la condición de cultivo.", "En germinación, la emergencia visible y el aspecto normal aportan lecturas complementarias.", "En macetas, el volumen de raíces y el peso seco total destacaron tratamientos distintos en suelo rico."]
   ]);
   keep("resumen-resultados");
 

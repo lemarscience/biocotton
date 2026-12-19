@@ -32,7 +32,7 @@
       ["¿Qué tratamiento tiene más desvío de peso seco total?","Variabilidad"],
       ["¿Qué suelo tiene más ruido en volumen de raíces?","Variabilidad"],
       ["¿Cuál es la variable con mayor coeficiente de variación?","Variabilidad"],
-      ["Duncan de volumen de raíces","Análisis estadístico"]
+      ["ANOVA de volumen de raíces","Análisis estadístico"]
     ]) add(category,growthTrial,text);
 
     growth.forEach((metric,index) => {
@@ -57,7 +57,6 @@
     for(const key of ["volumen","pesoRaiz","pesoHojas","pesoTallo","pesoReproductivo","pesoTotal"]) {
       const name=growth.find(metric=>metric.key===key).label.toLowerCase();
       add("Análisis estadístico",growthTrial,`ANOVA de ${name}`);
-      for(const soil of soils) add("Análisis estadístico",growthTrial,`Duncan de ${name} ${soil}`);
     }
     for(const metric of germ) {
       const name=metric.label.toLowerCase();
